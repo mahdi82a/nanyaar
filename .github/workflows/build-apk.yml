@@ -24,12 +24,16 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      - name: Prepare Keystore & Build Release APK
+      - name: Prepare Android Project & Build Release APK
         run: |
-          mkdir -p android/app
+          mkdir -p android/app/src/main/java/ir/nanyaar/app
+          mkdir -p android/app/src/main/res/values
+          mkdir -p android/app/src/main/assets
           
-          # تولید و حفظ کلید دائمی امضا
+          # تولید و ذخیره کلید دائمی امضا
           if [ ! -f "android/app/permanent.keystore" ]; then
             keytool -genkeypair -v \
               -keystore android/app/permanent.keystore \
@@ -48,13 +52,42 @@ jobs:
             git push || true
           fi
           
-          # کپی فایل‌های برنامه وب به داخل assets
-          mkdir -p android/app/src/main/assets
+          # کپی فایل‌های وب
           cp index.html android/app/src/main/assets/index.html
           cp app.js android/app/src/main/assets/app.js
           cp firebase-config.js android/app/src/main/assets/firebase-config.js
           
-          # پیکربندی Gradle برای نسخه نهایی (Release)
+          # ساخت تنظیمات گرادل پروژه
+          cat << 'EOF' > android/settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "Nanyaar"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > android/build.gradle
+          plugins {
+              id 'com.android.application' version '8.7.0' apply false
+          }
+          EOF
+
+          cat << 'EOF' > android/gradle.properties
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          EOF
+
           cat << 'EOF' > android/app/build.gradle
           plugins {
               id 'com.android.application'
@@ -85,7 +118,6 @@ jobs:
                   release {
                       minifyEnabled false
                       signingConfig signingConfigs.release
-                      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
                   }
               }
               compileOptions {
@@ -97,17 +129,83 @@ jobs:
           dependencies {
               implementation 'androidx.appcompat:appcompat:1.7.0'
               implementation 'androidx.webkit:webkit:1.12.1'
-              implementation 'com.google.android.material:material:1.12.0'
+          }
+          EOF
+
+          cat << 'EOF' > android/app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <application
+                  android:allowBackup="true"
+                  android:label="نان‌یار"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.Nanyaar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > android/app/src/main/res/values/styles.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="Theme.Nanyaar" parent="Theme.AppCompat.Light.NoActionBar">
+                  <item name="android:windowBackground">#F8FAFC</item>
+              </style>
+          </resources>
+          EOF
+
+          cat << 'EOF' > android/app/src/main/java/ir/nanyaar/app/MainActivity.java
+          package ir.nanyaar.app;
+
+          import android.annotation.SuppressLint;
+          import android.os.Bundle;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import androidx.appcompat.app.AppCompatActivity;
+
+          public class MainActivity extends AppCompatActivity {
+              private WebView webView;
+
+              @SuppressLint("SetJavaScriptEnabled")
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  webView = new WebView(this);
+                  setContentView(webView);
+
+                  WebSettings settings = webView.getSettings();
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  settings.setDatabaseEnabled(true);
+                  settings.setAllowFileAccess(true);
+
+                  webView.setWebViewClient(new WebViewClient());
+                  webView.loadUrl("file:///android_asset/index.html");
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (webView != null && webView.canGoBack()) {
+                      webView.goBack();
+                  } else {
+                      super.onBackPressed();
+                  }
+              }
           }
           EOF
 
           cd android
-          if [ -f "./gradlew" ]; then
-            chmod +x ./gradlew
-            ./gradlew assembleRelease --no-daemon
-          else
-            gradle assembleRelease --no-daemon
-          fi
+          gradle assembleRelease --no-daemon
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
