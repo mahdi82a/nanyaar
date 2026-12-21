@@ -1,0 +1,19 @@
+{
+  "name": "نان‌یار - مدیریت نانوایی",
+  "short_name": "نان‌یار",
+  "description": "مدیریت پخت، انبار و فروش نانوایی",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f6f5",
+  "theme_color": "#07594b",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
