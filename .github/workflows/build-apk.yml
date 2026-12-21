@@ -2,6 +2,7 @@ name: Build Nanyaar APK
 
 on:
   workflow_dispatch:
+
   push:
     branches:
       - main
@@ -10,179 +11,535 @@ permissions:
   contents: read
 
 jobs:
+
   build:
-    runs-on: ubuntu-latest
+
+    name: Build Android APK
+
+    runs-on: ubuntu-24.04
+
+    timeout-minutes: 30
 
     steps:
-      - name: Download project
+
+      # -------------------------------------
+      # 1. Download repository
+      # -------------------------------------
+
+      - name: Download Project Files
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      # -------------------------------------
+      # 2. Check project files
+      # -------------------------------------
+
+      - name: Check Project Files
+        shell: bash
+        run: |
+          set -e
+
+          echo "Checking Nanyaar project files..."
+
+          ls -la
+
+          for file in index.html style.css app.js firebase-config.js
+          do
+            if [ ! -s "$file" ]; then
+              echo "::error::Missing or empty file: $file"
+              exit 1
+            fi
+
+            echo "OK: $file"
+          done
+
+          echo "Project files are ready."
+
+      # -------------------------------------
+      # 3. Setup Java
+      # -------------------------------------
+
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
+      # -------------------------------------
+      # 4. Setup Gradle
+      # -------------------------------------
+
+      - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      # -------------------------------------
+      # 5. Use preinstalled Android SDK
+      # -------------------------------------
 
-      - name: Install Android platform
+      - name: Configure Existing Android SDK
+        shell: bash
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          set -e
 
-      - name: Create Android project
+          SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+
+          echo "Android SDK location: $SDK_PATH"
+
+          if [ ! -d "$SDK_PATH" ]; then
+            echo "::error::Android SDK directory not found"
+            exit 1
+          fi
+
+          echo "ANDROID_HOME=$SDK_PATH" >> "$GITHUB_ENV"
+
+          echo "ANDROID_SDK_ROOT=$SDK_PATH" >> "$GITHUB_ENV"
+
+          echo "$SDK_PATH/platform-tools" >> "$GITHUB_PATH"
+
+          echo "$SDK_PATH/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+
+          echo "Android SDK configured."
+
+          java -version
+
+          gradle --version
+
+      # -------------------------------------
+      # 6. Check SDK components
+      # -------------------------------------
+
+      - name: Verify Android Components
+        shell: bash
         run: |
-          mkdir -p android/app/src/main/java/ir/nanyaar/app
+          set -e
+
+          echo "Android Home: $ANDROID_HOME"
+
+          echo "Installed Android Platforms:"
+
+          ls -la "$ANDROID_HOME/platforms" || true
+
+          echo "Installed Build Tools:"
+
+          ls -la "$ANDROID_HOME/build-tools" || true
+
+          if [ -d "$ANDROID_HOME/platforms/android-35" ] && \
+             [ -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
+
+            echo "Android 35 is already installed."
+
+          else
+
+            echo "Installing missing Android components..."
+
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+
+            if [ ! -x "$SDKMANAGER" ]; then
+
+              SDKMANAGER="$(find "$ANDROID_HOME" -type f -name sdkmanager | head -n 1)"
+
+            fi
+
+            if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+
+              echo "::error::sdkmanager was not found."
+
+              exit 1
+
+            fi
+
+            "$SDKMANAGER" \
+              --sdk_root="$ANDROID_HOME" \
+              "platforms;android-35" \
+              "build-tools;35.0.0"
+
+          fi
+
+          test -d "$ANDROID_HOME/platforms/android-35"
+
+          test -d "$ANDROID_HOME/build-tools/35.0.0"
+
+          echo "Android components are ready."
+
+      # -------------------------------------
+      # 7. Create Android directories
+      # -------------------------------------
+
+      - name: Create Android Project
+        shell: bash
+        run: |
+          set -e
+
+          mkdir -p android
+
+          mkdir -p android/app
+
+          mkdir -p android/app/src/main
+
           mkdir -p android/app/src/main/assets
-          mkdir -p android/app/src/main/res/drawable
+
           mkdir -p android/app/src/main/res/values
 
-          cp index.html android/app/src/main/assets/
-          cp style.css android/app/src/main/assets/
-          cp app.js android/app/src/main/assets/
-          cp firebase-config.js android/app/src/main/assets/
-          cp manifest.json android/app/src/main/assets/
-          cp icon.svg android/app/src/main/assets/
-          cp sw.js android/app/src/main/assets/
+          mkdir -p android/app/src/main/res/drawable
+
+          mkdir -p android/app/src/main/java/ir/nanyaar/app
+
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" \
+            > android/local.properties
+
+          echo "Android directories created."
+
+      # -------------------------------------
+      # 8. Copy application files
+      # -------------------------------------
+
+      - name: Copy Nanyaar Application Files
+        shell: bash
+        run: |
+          set -e
+
+          ASSETS="android/app/src/main/assets"
+
+          cp index.html "$ASSETS/"
+
+          cp style.css "$ASSETS/"
+
+          cp app.js "$ASSETS/"
+
+          cp firebase-config.js "$ASSETS/"
+
+          for file in manifest.json icon.svg sw.js
+          do
+
+            if [ -f "$file" ]; then
+
+              cp "$file" "$ASSETS/"
+
+            fi
+
+          done
+
+          echo "Application files copied."
+
+          ls -la "$ASSETS"
+
+      # -------------------------------------
+      # 9. Download Firebase libraries
+      # -------------------------------------
+
+      - name: Download Firebase Libraries
+        shell: bash
+        run: |
+          set -e
 
           cd android/app/src/main/assets
 
-          for file in firebase-app-compat.js firebase-auth-compat.js firebase-firestore-compat.js
+          BASE_URL="https://www.gstatic.com/firebasejs/10.14.1"
+
+          for file in \
+            firebase-app-compat.js \
+            firebase-auth-compat.js \
+            firebase-firestore-compat.js
           do
-            curl -fsSL --retry 3 \
-              "https://www.gstatic.com/firebasejs/10.14.1/$file" \
+
+            echo "Downloading $file"
+
+            curl \
+              --fail \
+              --silent \
+              --show-error \
+              --location \
+              --retry 5 \
+              --retry-delay 3 \
+              --connect-timeout 30 \
+              "$BASE_URL/$file" \
               -o "$file"
+
+            test -s "$file"
+
           done
 
-          sed -i 's|https://www.gstatic.com/firebasejs/10.14.1/|./|g' index.html
+          sed -i \
+            's|https://www.gstatic.com/firebasejs/10.14.1/|./|g' \
+            index.html
 
-          # Android loads bundled assets directly.
-          sed -i 's/if ("serviceWorker" in navigator)/if (false)/g' app.js
+          sed -i \
+            's/if ("serviceWorker" in navigator)/if (false)/g' \
+            app.js
 
-      - name: Create Gradle files
+          echo "Firebase libraries downloaded."
+
+      # -------------------------------------
+      # 10. Create Gradle settings
+      # -------------------------------------
+
+      - name: Create Gradle Settings
+        shell: bash
         run: |
           cat > android/settings.gradle <<'EOF'
           pluginManagement {
+
               repositories {
+
                   google()
+
                   mavenCentral()
+
                   gradlePluginPortal()
+
               }
+
           }
 
           dependencyResolutionManagement {
+
+              repositoriesMode.set(
+                  RepositoriesMode.FAIL_ON_PROJECT_REPOS
+              )
+
               repositories {
+
                   google()
+
                   mavenCentral()
+
               }
+
           }
 
-          rootProject.name = "Nanyaar"
+          rootProject.name = 'Nanyaar'
+
           include ':app'
           EOF
 
+      # -------------------------------------
+      # 11. Gradle properties
+      # -------------------------------------
+
+      - name: Create Gradle Properties
+        shell: bash
+        run: |
           cat > android/gradle.properties <<'EOF'
           android.useAndroidX=true
-          org.gradle.jvmargs=-Xmx2048m
+          android.enableJetifier=false
+          org.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8
+          org.gradle.parallel=false
+          org.gradle.caching=true
+          org.gradle.daemon=false
+          org.gradle.workers.max=2
           EOF
 
+      # -------------------------------------
+      # 12. Root Gradle
+      # -------------------------------------
+
+      - name: Create Root Build File
+        shell: bash
+        run: |
           cat > android/build.gradle <<'EOF'
           plugins {
+
               id 'com.android.application' version '8.7.3' apply false
+
           }
           EOF
 
+      # -------------------------------------
+      # 13. Application Gradle
+      # -------------------------------------
+
+      - name: Create Application Build File
+        shell: bash
+        run: |
           cat > android/app/build.gradle <<'EOF'
           plugins {
+
               id 'com.android.application'
+
           }
 
           android {
+
               namespace 'ir.nanyaar.app'
+
               compileSdk 35
 
+              buildToolsVersion '35.0.0'
+
               defaultConfig {
+
                   applicationId "ir.nanyaar.app"
+
                   minSdk 24
+
                   targetSdk 35
+
                   versionCode 1
+
                   versionName "1.0"
+
+              }
+
+              buildTypes {
+
+                  debug {
+
+                      minifyEnabled false
+
+                  }
+
+                  release {
+
+                      minifyEnabled false
+
+                  }
+
               }
 
               compileOptions {
+
                   sourceCompatibility JavaVersion.VERSION_17
+
                   targetCompatibility JavaVersion.VERSION_17
+
               }
+
           }
 
           dependencies {
+
               implementation 'androidx.webkit:webkit:1.12.1'
+
           }
           EOF
 
+      # -------------------------------------
+      # 14. Android Manifest
+      # -------------------------------------
+
       - name: Create Android Manifest
+        shell: bash
         run: |
           cat > android/app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
+
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission
+                  android:name="android.permission.INTERNET"/>
 
               <uses-permission
-                  android:name="android.permission.ACCESS_NETWORK_STATE" />
+                  android:name="android.permission.ACCESS_NETWORK_STATE"/>
 
               <application
+
                   android:label="نان‌یار"
+
                   android:icon="@drawable/ic_launcher"
+
+                  android:roundIcon="@drawable/ic_launcher"
+
                   android:theme="@style/AppTheme"
+
                   android:allowBackup="false"
+
                   android:supportsRtl="true"
+
+                  android:hardwareAccelerated="true"
+
                   android:usesCleartextTraffic="false">
 
                   <activity
+
                       android:name=".MainActivity"
+
                       android:exported="true"
+
                       android:windowSoftInputMode="adjustResize">
 
                       <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
+
+                          <action
+                              android:name="android.intent.action.MAIN"/>
+
+                          <category
+                              android:name="android.intent.category.LAUNCHER"/>
+
                       </intent-filter>
 
                   </activity>
 
               </application>
+
           </manifest>
           EOF
 
-      - name: Create application theme
+      # -------------------------------------
+      # 15. Application theme
+      # -------------------------------------
+
+      - name: Create Application Theme
+        shell: bash
         run: |
           cat > android/app/src/main/res/values/styles.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+
           <resources>
-              <style name="AppTheme"
+
+              <style
+                  name="AppTheme"
                   parent="android:style/Theme.Material.Light.NoActionBar">
 
-                  <item name="android:windowBackground">#F1F6F5</item>
-                  <item name="android:statusBarColor">#07594B</item>
-                  <item name="android:navigationBarColor">#07594B</item>
-                  <item name="android:fontFamily">sans</item>
-                  <item name="android:colorAccent">#087968</item>
+                  <item name="android:windowBackground">
+                      #F1F6F5
+                  </item>
+
+                  <item name="android:statusBarColor">
+                      #07594B
+                  </item>
+
+                  <item name="android:navigationBarColor">
+                      #07594B
+                  </item>
+
+                  <item name="android:colorAccent">
+                      #087968
+                  </item>
+
+                  <item name="android:fontFamily">
+                      sans
+                  </item>
+
+                  <item name="android:windowNoTitle">
+                      true
+                  </item>
+
+                  <item name="android:windowLightStatusBar">
+                      false
+                  </item>
 
               </style>
+
           </resources>
           EOF
 
-      - name: Create Nanyaar icon
+      # -------------------------------------
+      # 16. Application icon
+      # -------------------------------------
+
+      - name: Create Nanyaar Icon
+        shell: bash
         run: |
           cat > android/app/src/main/res/drawable/ic_launcher.xml <<'EOF'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+          <?xml version="1.0" encoding="utf-8"?>
+
+          <vector
+              xmlns:android="http://schemas.android.com/apk/res/android"
+
               android:width="108dp"
               android:height="108dp"
+
               android:viewportWidth="108"
               android:viewportHeight="108">
 
@@ -190,46 +547,65 @@ jobs:
                   android:fillColor="#07594B"
                   android:pathData="M0,0 L108,0 L108,108 L0,108 Z"/>
 
+              <path
+                  android:fillColor="#09816D"
+                  android:pathData="M0,0 L108,0 L0,108 Z"/>
+
               <group
+
                   android:rotation="-35"
+
                   android:pivotX="54"
+
                   android:pivotY="54">
 
                   <path
-                      android:fillColor="#F1AB42"
-                      android:pathData="M32,33 L76,33 C102,33 102,75 76,75 L32,75 C6,75 6,33 32,33 Z"/>
+                      android:fillColor="#D88A2A"
+                      android:pathData="M32,34 L76,34 C102,34 102,76 76,76 L32,76 C6,76 6,34 32,34 Z"/>
 
                   <path
-                      android:fillColor="#FFD07A"
-                      android:pathData="M32,34 L76,34 C98,34 98,69 76,69 L32,69 C10,69 10,34 32,34 Z"/>
+                      android:fillColor="#FFCB70"
+                      android:pathData="M32,31 L76,31 C100,31 100,69 76,69 L32,69 C8,69 8,31 32,31 Z"/>
 
                   <path
+
                       android:fillColor="#00000000"
-                      android:strokeColor="#FFF1CA"
+
+                      android:strokeColor="#FFF3D2"
+
                       android:strokeWidth="5"
+
                       android:strokeLineCap="round"
-                      android:pathData="M35,40 Q26,50 33,58 M54,40 Q45,50 52,58 M73,40 Q64,50 71,58"/>
+
+                      android:pathData="M35,38 Q26,49 33,57 M54,38 Q45,49 52,57 M73,38 Q64,49 71,57"/>
 
               </group>
+
           </vector>
           EOF
 
-      - name: Create MainActivity
+      # -------------------------------------
+      # 17. Main Android Activity
+      # -------------------------------------
+
+      - name: Create Android MainActivity
+        shell: bash
         run: |
           cat > android/app/src/main/java/ir/nanyaar/app/MainActivity.java <<'EOF'
           package ir.nanyaar.app;
 
           import android.app.Activity;
           import android.os.Bundle;
+          import android.os.Build;
+          import android.graphics.Color;
+          import android.view.WindowInsets;
           import android.webkit.WebView;
           import android.webkit.WebSettings;
           import android.webkit.WebViewClient;
           import android.webkit.WebChromeClient;
           import android.webkit.WebResourceRequest;
           import android.webkit.WebResourceResponse;
-          import android.content.res.Configuration;
-          import android.view.WindowInsets;
-          import android.os.Build;
+
           import androidx.webkit.WebViewAssetLoader;
 
           public class MainActivity extends Activity {
@@ -237,118 +613,320 @@ jobs:
               private WebView webView;
 
               @Override
+
               protected void onCreate(Bundle savedInstanceState) {
+
                   super.onCreate(savedInstanceState);
 
                   webView = new WebView(this);
 
+                  webView.setBackgroundColor(
+                      Color.parseColor("#F1F6F5")
+                  );
+
                   setContentView(webView);
 
                   if (Build.VERSION.SDK_INT >= 35) {
-                      webView.setOnApplyWindowInsetsListener((v, insets) -> {
-                          android.graphics.Insets bars =
-                              insets.getInsets(
-                                  WindowInsets.Type.systemBars()
-                                  | WindowInsets.Type.displayCutout()
-                                  | WindowInsets.Type.ime()
+
+                      webView.setOnApplyWindowInsetsListener(
+                          (view, insets) -> {
+
+                              android.graphics.Insets bars =
+                                  insets.getInsets(
+
+                                      WindowInsets.Type.systemBars()
+
+                                      | WindowInsets.Type.displayCutout()
+
+                                      | WindowInsets.Type.ime()
+
+                                  );
+
+                              view.setPadding(
+
+                                  bars.left,
+
+                                  bars.top,
+
+                                  bars.right,
+
+                                  bars.bottom
+
                               );
 
-                          v.setPadding(
-                              bars.left,
-                              bars.top,
-                              bars.right,
-                              bars.bottom
-                          );
+                              return insets;
 
-                          return insets;
-                      });
+                          }
+
+                      );
+
+                      webView.requestApplyInsets();
+
                   }
 
                   WebSettings settings = webView.getSettings();
 
                   settings.setJavaScriptEnabled(true);
+
                   settings.setDomStorageEnabled(true);
+
                   settings.setAllowFileAccess(false);
+
                   settings.setAllowContentAccess(false);
+
                   settings.setSupportZoom(false);
+
+                  settings.setBuiltInZoomControls(false);
+
+                  settings.setDisplayZoomControls(false);
+
+                  settings.setLoadsImagesAutomatically(true);
+
+                  settings.setDefaultTextEncodingName("UTF-8");
+
+                  settings.setCacheMode(
+                      WebSettings.LOAD_DEFAULT
+                  );
 
                   settings.setMixedContentMode(
                       WebSettings.MIXED_CONTENT_NEVER_ALLOW
                   );
 
-                  webView.setWebChromeClient(new WebChromeClient());
+                  webView.setWebChromeClient(
+                      new WebChromeClient()
+                  );
 
-                  WebViewAssetLoader loader =
+                  WebViewAssetLoader assetLoader =
+
                       new WebViewAssetLoader.Builder()
+
                           .addPathHandler(
+
                               "/assets/",
-                              new WebViewAssetLoader.AssetsPathHandler(this)
+
+                              new WebViewAssetLoader.AssetsPathHandler(
+                                  this
+                              )
+
                           )
+
                           .build();
 
-                  webView.setWebViewClient(new WebViewClient() {
+                  webView.setWebViewClient(
 
-                      @Override
-                      public WebResourceResponse shouldInterceptRequest(
-                          WebView view,
-                          WebResourceRequest request
-                      ) {
-                          return loader.shouldInterceptRequest(
-                              request.getUrl()
-                          );
+                      new WebViewClient() {
+
+                          @Override
+
+                          public WebResourceResponse
+                          shouldInterceptRequest(
+
+                              WebView view,
+
+                              WebResourceRequest request
+
+                          ) {
+
+                              return assetLoader.shouldInterceptRequest(
+
+                                  request.getUrl()
+
+                              );
+
+                          }
+
+                          @Override
+
+                          public boolean shouldOverrideUrlLoading(
+
+                              WebView view,
+
+                              WebResourceRequest request
+
+                          ) {
+
+                              String host =
+                                  request.getUrl().getHost();
+
+                              String scheme =
+                                  request.getUrl().getScheme();
+
+                              return !(
+
+                                  "https".equals(scheme)
+
+                                  && "appassets.androidplatform.net"
+                                      .equals(host)
+
+                              );
+
+                          }
+
                       }
 
-                      @Override
-                      public boolean shouldOverrideUrlLoading(
-                          WebView view,
-                          WebResourceRequest request
-                      ) {
-                          return !(
-                              "https".equals(request.getUrl().getScheme())
-                              && "appassets.androidplatform.net".equals(
-                                  request.getUrl().getHost()
-                              )
-                          );
-                      }
-                  });
+                  );
 
                   webView.loadUrl(
+
                       "https://appassets.androidplatform.net/assets/index.html"
+
                   );
+
               }
 
               @Override
+
               public void onBackPressed() {
-                  if (webView.canGoBack()) {
+
+                  if (webView != null && webView.canGoBack()) {
+
                       webView.goBack();
+
                   } else {
+
                       super.onBackPressed();
+
                   }
+
               }
 
               @Override
-              protected void onDestroy() {
+
+              protected void onPause() {
+
                   if (webView != null) {
+
+                      webView.onPause();
+
+                  }
+
+                  super.onPause();
+
+              }
+
+              @Override
+
+              protected void onResume() {
+
+                  super.onResume();
+
+                  if (webView != null) {
+
+                      webView.onResume();
+
+                  }
+
+              }
+
+              @Override
+
+              protected void onDestroy() {
+
+                  if (webView != null) {
+
+                      webView.stopLoading();
+
                       webView.destroy();
+
+                      webView = null;
+
                   }
 
                   super.onDestroy();
+
               }
+
           }
           EOF
 
-      - name: Build APK
+      # -------------------------------------
+      # 18. Check generated project
+      # -------------------------------------
+
+      - name: Verify Android Project
+        shell: bash
         run: |
+          set -e
+
+          echo "Checking generated Android project..."
+
+          test -s android/settings.gradle
+
+          test -s android/build.gradle
+
+          test -s android/app/build.gradle
+
+          test -s android/local.properties
+
+          test -s android/app/src/main/AndroidManifest.xml
+
+          test -s android/app/src/main/assets/index.html
+
+          test -s android/app/src/main/assets/app.js
+
+          test -s android/app/src/main/java/ir/nanyaar/app/MainActivity.java
+
+          echo "Android project verification completed."
+
+          find android/app/src/main -type f
+
+      # -------------------------------------
+      # 19. Build APK
+      # -------------------------------------
+
+      - name: Build Nanyaar APK
+        shell: bash
+        run: |
+          set -e
+
           cd android
-          gradle assembleDebug --no-daemon --stacktrace
 
-      - name: Rename APK
+          echo "Starting Android build..."
+
+          gradle assembleDebug \
+            --no-daemon \
+            --stacktrace \
+            --console=plain \
+            --warning-mode=all
+
+      # -------------------------------------
+      # 20. Prepare final APK
+      # -------------------------------------
+
+      - name: Prepare APK File
+        shell: bash
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk Nanyaar.apk
+          set -e
 
-      - name: Upload APK
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -s "$APK" ]; then
+
+            echo "::error::APK file was not generated."
+
+            exit 1
+
+          fi
+
+          mkdir -p output
+
+          cp "$APK" output/Nanyaar.apk
+
+          echo "APK generated successfully."
+
+          ls -lh output/Nanyaar.apk
+
+          sha256sum output/Nanyaar.apk
+
+      # -------------------------------------
+      # 21. Upload APK
+      # -------------------------------------
+
+      - name: Upload Nanyaar APK
         uses: actions/upload-artifact@v4
         with:
           name: Nanyaar-Android
-          path: Nanyaar.apk
+          path: output/Nanyaar.apk
+          if-no-files-found: error
           retention-days: 30
+          compression-level: 0
