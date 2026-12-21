@@ -1,0 +1,354 @@
+name: Build Nanyaar APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Create Android project
+        run: |
+          mkdir -p android/app/src/main/java/ir/nanyaar/app
+          mkdir -p android/app/src/main/assets
+          mkdir -p android/app/src/main/res/drawable
+          mkdir -p android/app/src/main/res/values
+
+          cp index.html android/app/src/main/assets/
+          cp style.css android/app/src/main/assets/
+          cp app.js android/app/src/main/assets/
+          cp firebase-config.js android/app/src/main/assets/
+          cp manifest.json android/app/src/main/assets/
+          cp icon.svg android/app/src/main/assets/
+          cp sw.js android/app/src/main/assets/
+
+          cd android/app/src/main/assets
+
+          for file in firebase-app-compat.js firebase-auth-compat.js firebase-firestore-compat.js
+          do
+            curl -fsSL --retry 3 \
+              "https://www.gstatic.com/firebasejs/10.14.1/$file" \
+              -o "$file"
+          done
+
+          sed -i 's|https://www.gstatic.com/firebasejs/10.14.1/|./|g' index.html
+
+          # Android loads bundled assets directly.
+          sed -i 's/if ("serviceWorker" in navigator)/if (false)/g' app.js
+
+      - name: Create Gradle files
+        run: |
+          cat > android/settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+
+          rootProject.name = "Nanyaar"
+          include ':app'
+          EOF
+
+          cat > android/gradle.properties <<'EOF'
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2048m
+          EOF
+
+          cat > android/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+
+          cat > android/app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'ir.nanyaar.app'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId "ir.nanyaar.app"
+                  minSdk 24
+                  targetSdk 35
+                  versionCode 1
+                  versionName "1.0"
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+
+          dependencies {
+              implementation 'androidx.webkit:webkit:1.12.1'
+          }
+          EOF
+
+      - name: Create Android Manifest
+        run: |
+          cat > android/app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+
+              <uses-permission
+                  android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+              <application
+                  android:label="نان‌یار"
+                  android:icon="@drawable/ic_launcher"
+                  android:theme="@style/AppTheme"
+                  android:allowBackup="false"
+                  android:supportsRtl="true"
+                  android:usesCleartextTraffic="false">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:windowSoftInputMode="adjustResize">
+
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+
+                  </activity>
+
+              </application>
+          </manifest>
+          EOF
+
+      - name: Create application theme
+        run: |
+          cat > android/app/src/main/res/values/styles.xml <<'EOF'
+          <resources>
+              <style name="AppTheme"
+                  parent="android:style/Theme.Material.Light.NoActionBar">
+
+                  <item name="android:windowBackground">#F1F6F5</item>
+                  <item name="android:statusBarColor">#07594B</item>
+                  <item name="android:navigationBarColor">#07594B</item>
+                  <item name="android:fontFamily">sans</item>
+                  <item name="android:colorAccent">#087968</item>
+
+              </style>
+          </resources>
+          EOF
+
+      - name: Create Nanyaar icon
+        run: |
+          cat > android/app/src/main/res/drawable/ic_launcher.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+
+              <path
+                  android:fillColor="#07594B"
+                  android:pathData="M0,0 L108,0 L108,108 L0,108 Z"/>
+
+              <group
+                  android:rotation="-35"
+                  android:pivotX="54"
+                  android:pivotY="54">
+
+                  <path
+                      android:fillColor="#F1AB42"
+                      android:pathData="M32,33 L76,33 C102,33 102,75 76,75 L32,75 C6,75 6,33 32,33 Z"/>
+
+                  <path
+                      android:fillColor="#FFD07A"
+                      android:pathData="M32,34 L76,34 C98,34 98,69 76,69 L32,69 C10,69 10,34 32,34 Z"/>
+
+                  <path
+                      android:fillColor="#00000000"
+                      android:strokeColor="#FFF1CA"
+                      android:strokeWidth="5"
+                      android:strokeLineCap="round"
+                      android:pathData="M35,40 Q26,50 33,58 M54,40 Q45,50 52,58 M73,40 Q64,50 71,58"/>
+
+              </group>
+          </vector>
+          EOF
+
+      - name: Create MainActivity
+        run: |
+          cat > android/app/src/main/java/ir/nanyaar/app/MainActivity.java <<'EOF'
+          package ir.nanyaar.app;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          import android.webkit.WebSettings;
+          import android.webkit.WebViewClient;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebResourceResponse;
+          import android.content.res.Configuration;
+          import android.view.WindowInsets;
+          import android.os.Build;
+          import androidx.webkit.WebViewAssetLoader;
+
+          public class MainActivity extends Activity {
+
+              private WebView webView;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  webView = new WebView(this);
+
+                  setContentView(webView);
+
+                  if (Build.VERSION.SDK_INT >= 35) {
+                      webView.setOnApplyWindowInsetsListener((v, insets) -> {
+                          android.graphics.Insets bars =
+                              insets.getInsets(
+                                  WindowInsets.Type.systemBars()
+                                  | WindowInsets.Type.displayCutout()
+                                  | WindowInsets.Type.ime()
+                              );
+
+                          v.setPadding(
+                              bars.left,
+                              bars.top,
+                              bars.right,
+                              bars.bottom
+                          );
+
+                          return insets;
+                      });
+                  }
+
+                  WebSettings settings = webView.getSettings();
+
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  settings.setAllowFileAccess(false);
+                  settings.setAllowContentAccess(false);
+                  settings.setSupportZoom(false);
+
+                  settings.setMixedContentMode(
+                      WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                  );
+
+                  webView.setWebChromeClient(new WebChromeClient());
+
+                  WebViewAssetLoader loader =
+                      new WebViewAssetLoader.Builder()
+                          .addPathHandler(
+                              "/assets/",
+                              new WebViewAssetLoader.AssetsPathHandler(this)
+                          )
+                          .build();
+
+                  webView.setWebViewClient(new WebViewClient() {
+
+                      @Override
+                      public WebResourceResponse shouldInterceptRequest(
+                          WebView view,
+                          WebResourceRequest request
+                      ) {
+                          return loader.shouldInterceptRequest(
+                              request.getUrl()
+                          );
+                      }
+
+                      @Override
+                      public boolean shouldOverrideUrlLoading(
+                          WebView view,
+                          WebResourceRequest request
+                      ) {
+                          return !(
+                              "https".equals(request.getUrl().getScheme())
+                              && "appassets.androidplatform.net".equals(
+                                  request.getUrl().getHost()
+                              )
+                          );
+                      }
+                  });
+
+                  webView.loadUrl(
+                      "https://appassets.androidplatform.net/assets/index.html"
+                  );
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (webView.canGoBack()) {
+                      webView.goBack();
+                  } else {
+                      super.onBackPressed();
+                  }
+              }
+
+              @Override
+              protected void onDestroy() {
+                  if (webView != null) {
+                      webView.destroy();
+                  }
+
+                  super.onDestroy();
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: |
+          cd android
+          gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Rename APK
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk Nanyaar.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nanyaar-Android
+          path: Nanyaar.apk
+          retention-days: 30
