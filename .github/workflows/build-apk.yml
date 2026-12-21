@@ -33,7 +33,7 @@ jobs:
           mkdir -p android/app/src/main/res/values
           mkdir -p android/app/src/main/assets
           
-          # تولید و ذخیره کلید دائمی امضا
+          # ساخت و ثبت کلید دائمی امضا
           if [ ! -f "android/app/permanent.keystore" ]; then
             keytool -genkeypair -v \
               -keystore android/app/permanent.keystore \
@@ -57,7 +57,7 @@ jobs:
           cp app.js android/app/src/main/assets/app.js
           cp firebase-config.js android/app/src/main/assets/firebase-config.js
           
-          # ساخت تنظیمات گرادل پروژه
+          # تنظیمات اصلی گرادل
           cat << 'EOF' > android/settings.gradle
           pluginManagement {
               repositories {
@@ -129,6 +129,12 @@ jobs:
           dependencies {
               implementation 'androidx.appcompat:appcompat:1.7.0'
               implementation 'androidx.webkit:webkit:1.12.1'
+          }
+
+          // رفع تداخل کتابخانه‌های کاتلین
+          configurations.configureEach {
+              exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+              exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
           }
           EOF
 
