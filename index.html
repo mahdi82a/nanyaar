@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07594b">
+  <title>نان‌یار</title>
+
+  <link rel="stylesheet" href="./style.css">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg">
+</head>
+
+<body>
+
+<section id="login" class="login-box">
+  <div class="logo">🥖</div>
+  <h1>نان‌یار</h1>
+  <p>مدیریت هوشمند نانوایی</p>
+
+  <form id="loginForm">
+    <input id="email" type="email"
+           placeholder="ایمیل" autocomplete="username" required>
+
+    <input id="password" type="password"
+           placeholder="رمز عبور"
+           autocomplete="current-password" required>
+
+    <button type="submit">ورود به برنامه</button>
+  </form>
+
+  <p id="loginMessage"></p>
+</section>
+
+<main id="app" hidden>
+
+  <header>
+    <div class="header-row">
+      <h1>🥖 نان‌یار</h1>
+      <button id="logout" class="small">خروج</button>
+    </div>
+
+    <p id="role"></p>
+    <p id="today"></p>
+
+    <div class="status" id="status">
+      در حال دریافت اطلاعات...
+    </div>
+  </header>
+
+  <div class="content">
+
+    <div class="date-picker">
+      <label for="selectedDate">📅 انتخاب تاریخ گزارش</label>
+      <input type="date" id="selectedDate">
+      <small id="persianDate"></small>
+    </div>
+
+    <section class="income">
+      <span>مجموع فروش روز</span>
+      <h2 id="total">۰</h2>
+      <small>تومان</small>
+
+      <div class="income-details">
+        <div>
+          <p>🫓 مبلغ نان</p>
+          <strong id="breadMoney">۰</strong>
+        </div>
+
+        <div>
+          <p>🛍️ مبلغ نایلون</p>
+          <strong id="bagMoney">۰</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+
+      <article class="card green">
+        <span>🌾</span>
+        <p>موجودی فعلی انبار</p>
+        <strong id="stock">۰</strong>
+        <small>گونی</small>
+      </article>
+
+      <article class="card orange">
+        <span>🔥</span>
+        <p>پخت روز</p>
+        <strong id="baked">۰</strong>
+        <small>گونی</small>
+      </article>
+
+      <article class="card blue">
+        <span>🫓</span>
+        <p>نان تحویلی</p>
+        <strong id="breadCount">۰</strong>
+        <small>عدد</small>
+      </article>
+
+      <article class="card purple">
+        <span>🛍️</span>
+        <p>نایلون</p>
+        <strong id="bagCount">۰</strong>
+        <small>عدد</small>
+      </article>
+
+    </section>
+
+    <section id="manager" hidden>
+      <h3>دسترسی سریع</h3>
+
+      <div class="actions">
+        <button data-form="sale">🚚<br>ثبت فروش</button>
+        <button data-form="bake">🔥<br>ثبت پخت</button>
+        <button data-form="receive">🌾<br>دریافت آرد</button>
+      </div>
+    </section>
+
+    <h3>گزارش روستاها</h3>
+    <div id="villages"></div>
+
+    <h3>سوابق روز</h3>
+    <div id="records"></div>
+
+  </div>
+</main>
+
+<dialog id="editor">
+
+  <form id="entryForm">
+    <h2 id="formTitle"></h2>
+
+    <label for="entryDate">تاریخ</label>
+    <input type="date" id="entryDate" required>
+    <small id="entryPersian"></small>
+
+    <div id="saleFields">
+      <label for="village">نام روستا</label>
+      <input id="village" list="villageList"
+             maxlength="80" placeholder="نام روستا">
+      <datalist id="villageList"></datalist>
+
+      <label for="bread">تعداد نان تحویلی</label>
+      <input id="bread" type="number"
+             min="0" step="1" inputmode="numeric">
+
+      <label for="money">مبلغ نان به تومان</label>
+      <input id="money" type="number"
+             min="0" step="1" inputmode="numeric">
+
+      <label for="bags">تعداد نایلون</label>
+      <input id="bags" type="number"
+             min="0" step="1" inputmode="numeric">
+
+      <div class="preview">
+        <p>قیمت هر نایلون: ۵٬۰۰۰ تومان</p>
+        <p>مبلغ نایلون: <b id="bagPreview">۰</b></p>
+        <h3>جمع کل: <span id="sumPreview">۰</span></h3>
+      </div>
+    </div>
+
+    <div id="flourFields">
+      <label for="amount">تعداد گونی آرد</label>
+      <input id="amount" type="number"
+             min="0.01" step="0.01"
+             inputmode="decimal" placeholder="مثلاً ۱۲٫۵">
+    </div>
+
+    <button type="submit">ذخیره اطلاعات</button>
+    <button type="button" id="cancel"
+            class="secondary">انصراف</button>
+  </form>
+
+</dialog>
+
+<div id="toast" hidden></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="./firebase-config.js"></script>
+<script src="./app.js"></script>
+
+</body>
+</html>
