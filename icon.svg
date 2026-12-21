@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 512 512">
+
+  <rect width="512" height="512"
+        rx="115" fill="#07594b"/>
+
+  <g transform="rotate(-35 256 256)">
+    <rect x="70" y="160"
+          width="372" height="192"
+          rx="96" fill="#efaa45"/>
+
+    <rect x="82" y="165"
+          width="348" height="162"
+          rx="81" fill="#ffce78"/>
+
+    <g stroke="#fff0bf"
+       stroke-width="22"
+       stroke-linecap="round"
+       fill="none">
+
+      <path d="M165 186 Q128 230 155 260"/>
+      <path d="M250 180 Q208 226 235 266"/>
+      <path d="M335 185 Q295 230 320 266"/>
+
+    </g>
+  </g>
+
+</svg>
