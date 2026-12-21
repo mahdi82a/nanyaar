@@ -7,7 +7,7 @@ on:
       - main
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -16,53 +16,20 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      # ۱. دریافت کدهای پروژه
       - name: Download Project Files
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      # ۲. بررسی یا ایجاد کلید امضای رسمی و دائمی
-      - name: Prepare Permanent Keystore
-        shell: bash
-        run: |
-          set -e
-          if [ ! -f "keystore.jks" ]; then
-            echo "Creating permanent signing keystore..."
-            keytool -genkeypair -v \
-              -keystore keystore.jks \
-              -alias nanyaar \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -storepass nanyaar123 \
-              -keypass nanyaar123 \
-              -dname "CN=Nanyaar, OU=Bakery, O=Nanyaar, L=Tehran, ST=Tehran, C=IR"
-            
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add keystore.jks
-            git commit -m "Create permanent release keystore [skip ci]" || true
-            git push origin main || true
-            echo "Permanent keystore saved to repo."
-          else
-            echo "Permanent keystore already exists."
-          fi
-
-      # ۳. تنظیم جاوا ۱۷
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # ۴. تنظیم گردل
       - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      # ۵. تنظیم اندروید SDK
       - name: Configure Android SDK
         shell: bash
         run: |
@@ -73,8 +40,23 @@ jobs:
           echo "$SDK_PATH/platform-tools" >> "$GITHUB_PATH"
           echo "$SDK_PATH/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
 
-      # ۶. ساخت پوشه‌های پروژه اندروید
-      - name: Create Android Project
+      # ایجاد کلید اختصاصی ثابت و دائمی نان‌یار
+      - name: Generate Permanent Keystore
+        shell: bash
+        run: |
+          set -e
+          mkdir -p android/app
+          keytool -genkeypair -v \
+            -keystore android/app/permanent.keystore \
+            -alias nanyaar_key \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "NanyaarBakery2025" \
+            -keypass "NanyaarBakery2025" \
+            -dname "CN=Nanyaar, OU=App, O=Bakery, L=Tehran, ST=Tehran, C=IR"
+
+      - name: Create Android Directories & Copy Files
         shell: bash
         run: |
           set -e
@@ -85,19 +67,14 @@ jobs:
 
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
 
-          cp keystore.jks android/app/keystore.jks
-
           ASSETS="android/app/src/main/assets"
           cp index.html "$ASSETS/"
-          cp style.css "$ASSETS/"
           cp app.js "$ASSETS/"
           cp firebase-config.js "$ASSETS/"
+          if [ -f "style.css" ]; then cp style.css "$ASSETS/"; fi
+          if [ -f "manifest.json" ]; then cp manifest.json "$ASSETS/"; fi
+          if [ -f "icon.svg" ]; then cp icon.svg "$ASSETS/"; fi
 
-          for file in manifest.json icon.svg sw.js; do
-            if [ -f "$file" ]; then cp "$file" "$ASSETS/"; fi
-          done
-
-      # ۷. دانلود کتابخانه‌های فایربیس
       - name: Download Firebase Libraries
         shell: bash
         run: |
@@ -110,8 +87,7 @@ jobs:
           sed -i 's|https://www.gstatic.com/firebasejs/10.14.1/|./|g' index.html
           sed -i 's/if ("serviceWorker" in navigator)/if (false)/g' app.js
 
-      # ۸. تنظیمات گردل با امضای دائمی و شماره نسخه افزایشی
-      - name: Create Gradle Settings & Build Files
+      - name: Configure Gradle with Auto-Increment Versioning
         shell: bash
         run: |
           cat > android/settings.gradle <<'EOF'
@@ -158,10 +134,10 @@ jobs:
 
               signingConfigs {
                   release {
-                      storeFile file("keystore.jks")
-                      storePassword "nanyaar123"
-                      keyAlias "nanyaar"
-                      keyPassword "nanyaar123"
+                      storeFile file("permanent.keystore")
+                      storePassword "NanyaarBakery2025"
+                      keyAlias "nanyaar_key"
+                      keyPassword "NanyaarBakery2025"
                   }
               }
 
@@ -186,8 +162,7 @@ jobs:
           }
           EOF
 
-      # ۹. مانیفست و منابع گرافیکی
-      - name: Create Manifest and Resources
+      - name: Create Android Resources
         shell: bash
         run: |
           cat > android/app/src/main/AndroidManifest.xml <<'EOF'
@@ -199,11 +174,9 @@ jobs:
               <application
                   android:label="نان‌یار"
                   android:icon="@drawable/ic_launcher"
-                  android:roundIcon="@drawable/ic_launcher"
                   android:theme="@style/AppTheme"
                   android:allowBackup="false"
                   android:supportsRtl="true"
-                  android:hardwareAccelerated="true"
                   android:usesCleartextTraffic="false">
 
                   <activity
@@ -223,13 +196,11 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
               <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-                  <item name="android:windowBackground">#F1F6F5</item>
-                  <item name="android:statusBarColor">#07594B</item>
-                  <item name="android:navigationBarColor">#07594B</item>
-                  <item name="android:colorAccent">#087968</item>
-                  <item name="android:fontFamily">sans</item>
+                  <item name="android:windowBackground">#F8FAFC</item>
+                  <item name="android:statusBarColor">#064E3B</item>
+                  <item name="android:navigationBarColor">#064E3B</item>
+                  <item name="android:colorAccent">#059669</item>
                   <item name="android:windowNoTitle">true</item>
-                  <item name="android:windowLightStatusBar">false</item>
               </style>
           </resources>
           EOF
@@ -239,16 +210,15 @@ jobs:
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp" android:height="108dp"
               android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#07594B" android:pathData="M0,0 L108,0 L108,108 L0,108 Z"/>
+              <path android:fillColor="#064E3B" android:pathData="M0,0 L108,0 L108,108 L0,108 Z"/>
               <group android:rotation="-35" android:pivotX="54" android:pivotY="54">
-                  <path android:fillColor="#D88A2A" android:pathData="M32,34 L76,34 C102,34 102,76 76,76 L32,76 C6,76 6,34 32,34 Z"/>
-                  <path android:fillColor="#FFCB70" android:pathData="M32,31 L76,31 C100,31 100,69 76,69 L32,69 C8,69 8,31 32,31 Z"/>
+                  <path android:fillColor="#D97706" android:pathData="M32,34 L76,34 C102,34 102,76 76,76 L32,76 C6,76 6,34 32,34 Z"/>
+                  <path android:fillColor="#FBBF24" android:pathData="M32,31 L76,31 C100,31 100,69 76,69 L32,69 C8,69 8,31 32,31 Z"/>
               </group>
           </vector>
           EOF
 
-      # ۱۰. ساخت اکتیویتی وب‌ویو
-      - name: Create Android MainActivity
+      - name: Create MainActivity
         shell: bash
         run: |
           cat > android/app/src/main/java/ir/nanyaar/app/MainActivity.java <<'EOF'
@@ -274,80 +244,8 @@ jobs:
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   webView = new WebView(this);
-                  webView.setBackgroundColor(Color.parseColor("#F1F6F5"));
+                  webView.setBackgroundColor(Color.parseColor("#F8FAFC"));
                   setContentView(webView);
 
                   if (Build.VERSION.SDK_INT >= 35) {
-                      webView.setOnApplyWindowInsetsListener((view, insets) -> {
-                          android.graphics.Insets bars = insets.getInsets(
-                              WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime()
-                          );
-                          view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-                          return insets;
-                      });
-                      webView.requestApplyInsets();
-                  }
-
-                  WebSettings settings = webView.getSettings();
-                  settings.setJavaScriptEnabled(true);
-                  settings.setDomStorageEnabled(true);
-                  settings.setAllowFileAccess(false);
-                  settings.setAllowContentAccess(false);
-                  settings.setSupportZoom(false);
-                  settings.setLoadsImagesAutomatically(true);
-                  settings.setDefaultTextEncodingName("UTF-8");
-
-                  WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
-                      .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
-                      .build();
-
-                  webView.setWebViewClient(new WebViewClient() {
-                      @Override
-                      public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                          return assetLoader.shouldInterceptRequest(request.getUrl());
-                      }
-                      @Override
-                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                          String host = request.getUrl().getHost();
-                          String scheme = request.getUrl().getScheme();
-                          return !("https".equals(scheme) && "appassets.androidplatform.net".equals(host));
-                      }
-                  });
-
-                  webView.loadUrl("https://appassets.androidplatform.net/assets/index.html");
-              }
-
-              @Override
-              public void onBackPressed() {
-                  if (webView != null && webView.canGoBack()) webView.goBack();
-                  else super.onBackPressed();
-              }
-          }
-          EOF
-
-      # ۱۱. کامپایل نهایی با امضای رسمی Release
-      - name: Build Release APK
-        shell: bash
-        run: |
-          set -e
-          cd android
-          gradle assembleRelease --no-daemon --stacktrace
-
-      # ۱۲. آماده‌سازی فایل خروجی
-      - name: Prepare Final APK
-        shell: bash
-        run: |
-          set -e
-          APK="android/app/build/outputs/apk/release/app-release.apk"
-          mkdir -p output
-          cp "$APK" output/Nanyaar.apk
-          echo "Release APK created successfully."
-
-      # ۱۳. آپلود فایل نصبی نهایی
-      - name: Upload Nanyaar APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Nanyaar-Android
-          path: output/Nanyaar.apk
-          retention-days: 30
-          compression-level: 0
+                      webView.setOnApplyWindowInsetsListener((view, 
