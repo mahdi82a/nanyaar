@@ -1,21 +1,33 @@
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;600;700;800&display=swap');
+
+:root {
+  --primary: #0a5c4f;
+  --primary-light: #12806f;
+  --primary-dark: #063e35;
+  --gold: #f59e0b;
+  --gold-light: #fef3c7;
+  --bg: #f4f7f6;
+  --surface: #ffffff;
+  --text: #132a26;
+  --text-muted: #5a736f;
+  --border: #e2ebe8;
+  --radius: 20px;
+  --shadow: 0 10px 25px -5px rgba(10, 92, 79, 0.08), 0 8px 10px -6px rgba(10, 92, 79, 0.04);
+}
+
 * {
   box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Vazirmatn', Tahoma, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
-:root {
-  --primary: #087968;
-  --dark: #064c42;
-  --text: #183b36;
-  --background: #f1f6f5;
-}
-
 body {
-  margin: 0;
-  font-family: Tahoma, sans-serif;
-  background: var(--background);
+  background-color: var(--bg);
   color: var(--text);
-  line-height: 1.8;
+  line-height: 1.6;
+  padding-bottom: 40px;
 }
 
 [hidden] {
@@ -23,25 +35,19 @@ body {
 }
 
 main {
-  max-width: 650px;
-  margin: auto;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 0 16px;
 }
 
+/* هدر لوکس */
 header {
-  background: linear-gradient(135deg,#064c42,#089480);
+  background: linear-gradient(135deg, var(--primary-dark), var(--primary-light));
   color: white;
-  padding: 24px 22px 32px;
-  border-radius: 0 0 32px 32px;
-  box-shadow: 0 10px 25px #07594b25;
-}
-
-header h1 {
-  margin: 0;
-  font-size: 28px;
-}
-
-header p {
-  margin: 5px 0;
+  padding: 24px 20px 32px;
+  border-radius: 0 0 28px 28px;
+  box-shadow: 0 12px 30px rgba(10, 92, 79, 0.2);
+  margin: 0 -16px 20px -16px;
 }
 
 .header-row {
@@ -50,285 +56,160 @@ header p {
   align-items: center;
 }
 
-.status {
-  display: inline-block;
+header h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.header-badges {
+  display: flex;
+  gap: 8px;
   margin-top: 10px;
-  background: #ffffff20;
-  border: 1px solid #ffffff30;
-  border-radius: 50px;
-  padding: 5px 14px;
+  flex-wrap: wrap;
+}
+
+.badge {
+  background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 4px 12px;
+  border-radius: 20px;
   font-size: 12px;
+  font-weight: 600;
 }
 
-.content {
-  padding: 18px;
-}
-
-.income {
+/* کارت درآمد اصلی */
+.income-hero {
+  background: linear-gradient(145deg, #0d6e5e, #06443a);
+  color: white;
+  border-radius: var(--radius);
+  padding: 24px;
+  text-align: center;
+  box-shadow: 0 15px 30px rgba(10, 92, 79, 0.25);
   position: relative;
   overflow: hidden;
-  padding: 24px;
-  border-radius: 25px;
-  color: white;
-  text-align: center;
-  background: linear-gradient(130deg,#07594b,#0c9178);
-  box-shadow: 0 12px 26px #08796835;
+  margin-bottom: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.income::after {
-  content: "";
+.income-hero::before {
+  content: '';
   position: absolute;
-  width: 180px;
-  height: 180px;
-  top: -80px;
-  left: -70px;
+  top: -50px;
+  right: -50px;
+  width: 140px;
+  height: 140px;
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.25) 0%, transparent 70%);
   border-radius: 50%;
-  background: #ffffff0c;
 }
 
-.income h2 {
-  font-size: clamp(26px,7vw,38px);
-  margin: 10px 0 0;
-  color: #ffdc88;
-  overflow-wrap: anywhere;
+.income-hero span {
+  font-size: 13px;
+  color: #a7f3d0;
+  font-weight: 600;
 }
 
-.income-details {
+.income-hero h2 {
+  font-size: 38px;
+  font-weight: 800;
+  color: #fde68a;
+  margin: 6px 0;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.15);
+}
+
+.income-breakdown {
   display: flex;
   justify-content: space-around;
-  gap: 12px;
-  border-top: 1px solid #ffffff30;
   margin-top: 16px;
-  padding-top: 10px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
 }
 
-.income-details p {
-  font-size: 13px;
-  margin: 4px;
+.income-breakdown div p {
+  font-size: 12px;
+  color: #d1fae5;
 }
 
-.grid {
+.income-breakdown div strong {
+  font-size: 16px;
+  color: white;
+}
+
+/* شبکه کارت‌های ۴گانه */
+.stats-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 13px;
-  margin: 18px 0;
+  gap: 12px;
+  margin-bottom: 20px;
 }
 
-.card {
-  padding: 18px;
-  border-radius: 22px;
-  background: white;
-  box-shadow: 0 5px 20px #163a3510;
-  transition: transform .2s;
-  min-width: 0;
-}
-
-.card:active {
-  transform: scale(.97);
-}
-
-.card span {
-  font-size: 29px;
-}
-
-.card p {
-  margin: 5px 0;
-  font-size: 13px;
-}
-
-.card strong {
-  font-size: 25px;
-  display: block;
-  overflow-wrap: anywhere;
-}
-
-.green {
-  background: #def5e8;
-  color: #13754e;
-}
-
-.orange {
-  background: #fff0da;
-  color: #bc650a;
-}
-
-.blue {
-  background: #e3eeff;
-  color: #285eb5;
-}
-
-.purple {
-  background: #eee7ff;
-  color: #7544bd;
-}
-
-.actions {
-  display: grid;
-  grid-template-columns: repeat(3,1fr);
-  gap: 10px;
-}
-
-button {
-  border: 0;
-  border-radius: 15px;
-  background: var(--primary);
-  color: white;
-  padding: 14px;
-  font-family: inherit;
-  font-size: 15px;
-  cursor: pointer;
-  width: 100%;
-  transition: .2s;
-}
-
-button:active {
-  transform: scale(.96);
-}
-
-.actions button {
-  background: white;
-  color: var(--dark);
-  box-shadow: 0 5px 15px #00000009;
-  font-size: 14px;
-  padding: 18px 5px;
-  line-height: 2.3;
-}
-
-.small {
-  width: auto;
-  padding: 7px 15px;
-  background: #ffffff20;
-}
-
-.secondary {
-  background: #e7efed;
-  color: var(--dark);
-  margin-top: 8px;
-}
-
-input {
-  font-family: inherit;
-  width: 100%;
-  padding: 13px;
-  font-size: 16px;
-  border: 1px solid #dce7e3;
-  border-radius: 13px;
-  margin: 5px 0 12px;
-  background: #f8fbfa;
-  min-width: 0;
-  outline: none;
-}
-
-input:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px #08796816;
-}
-
-.date-picker,
-.report,
-.record {
-  background: white;
-  padding: 17px;
-  border-radius: 20px;
-  margin-bottom: 14px;
-  box-shadow: 0 5px 16px #00000006;
-  overflow-wrap: anywhere;
-}
-
-.report h3 {
-  color: var(--primary);
-  margin: 0 0 10px;
-}
-
-.report p,
-.record p {
-  margin: 5px 0;
-  font-size: 14px;
-}
-
-.report strong {
-  display: block;
-  background: #e6f6ef;
-  padding: 12px;
-  color: #087968;
-  border-radius: 12px;
-}
-
-.preview {
-  background: #e6f6ef;
-  padding: 14px;
-  margin: 12px 0;
-  border-radius: 15px;
-}
-
-.preview p,
-.preview h3 {
-  margin: 5px;
-}
-
-dialog {
-  border: none;
-  border-radius: 25px;
-  width: min(92%,460px);
-  max-height: 90dvh;
-  padding: 23px;
-  color: var(--text);
-}
-
-dialog::backdrop {
-  background: #06271fa0;
-  backdrop-filter: blur(4px);
-}
-
-.login-box {
-  width: min(90%,400px);
-  margin: 12vh auto;
-  text-align: center;
-  padding: 30px;
-  background: white;
-  border-radius: 28px;
-  box-shadow: 0 15px 45px #07594b18;
-}
-
-.logo {
-  font-size: 70px;
-}
-
-.login-box h1 {
-  color: var(--primary);
-  margin: 0;
-}
-
-#loginMessage {
-  color: #c34242;
-}
-
-#toast {
-  position: fixed;
-  bottom: 25px;
-  right: 5%;
-  width: 90%;
-  max-width: 500px;
-  background: #123e36;
-  color: white;
-  text-align: center;
-  padding: 15px;
-  border-radius: 15px;
-  z-index: 100;
-}
-
-.edit-row {
+.stat-card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
   display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.15s ease;
+}
+
+.stat-card:active {
+  transform: scale(0.98);
+}
+
+.stat-card .icon {
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+
+.stat-card p {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.stat-card strong {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text);
+  margin-top: 4px;
+}
+
+.stat-card small {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.card-warning {
+  border-color: #fca5a5 !important;
+  background: #fff5f5 !important;
+}
+
+.card-warning strong {
+  color: #dc2626 !important;
+}
+
+/* دکمه‌های عملیات سریع */
+.section-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  margin: 22px 0 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.actions-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
-  margin-top: 12px;
+  margin-bottom: 20px;
 }
 
-.edit-row button {
-  font-size: 13px;
-  padding: 9px;
-}
-
-.delete {
-  background: #fff0ef;
-  color: #ca3e3e;
-}
+.action-btn {
+  background: var(--surface);
+  border: 1px 
