@@ -1,16 +1,13 @@
 firebase.initializeApp(firebaseConfig);
-
 const auth = firebase.auth();
 const db = firebase.firestore();
 
 const $ = id => document.getElementById(id);
-
-const format = n =>
-  Number(n).toLocaleString("fa-IR", {
-    maximumFractionDigits: 2
-  });
-
+const format = n => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 2 });
 const bagPrice = 5000;
+
+const ownerAllowed = typeof OWNER_EMAIL !== "undefined" ? String(OWNER_EMAIL).toLowerCase().trim() : "";
+const viewerAllowed = typeof VIEWER_EMAIL !== "undefined" ? String(VIEWER_EMAIL).toLowerCase().trim() : "";
 
 let records = [];
 let isOwner = false;
@@ -20,112 +17,117 @@ let unsubscribe = null;
 let toastTimer;
 
 const entries = db.collection("entries");
-
-const titles = {
-  sale: "ثبت فروش روستا",
-  bake: "ثبت پخت روزانه",
-  receive: "ثبت آرد دریافتی"
-};
+const titles = { sale: "ثبت فروش روستا", bake: "ثبت پخت روزانه", receive: "ثبت آرد دریافتی" };
 
 function localDate() {
   const d = new Date();
-
-  return [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, "0"),
-    String(d.getDate()).padStart(2, "0")
-  ].join("-");
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
 }
 
-function persianDate(value) {
-  if (!value) return "";
-
-  return new Intl.DateTimeFormat(
-    "fa-IR-u-ca-persian",
-    {
-      year: "numeric",
-      month: "long",
-      day: "numeric"
-    }
-  ).format(new Date(value + "T12:00:00"));
+function persianDate(v) {
+  if (!v) return "";
+  return new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric", month: "long", day: "numeric" }).format(new Date(v + "T12:00:00"));
 }
 
-function toast(text) {
-  $("toast").textContent = text;
+function toast(t) {
+  $("toast").textContent = t;
   $("toast").hidden = false;
-
   clearTimeout(toastTimer);
-
-  toastTimer = setTimeout(() => {
-    $("toast").hidden = true;
-  }, 3500);
+  toastTimer = setTimeout(() => { $("toast").hidden = true; }, 3500);
 }
 
-function node(tag, text, className = "") {
-  const item = document.createElement(tag);
-  item.textContent = text;
-  item.className = className;
-  return item;
+function node(tag, text, cls = "") {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  e.className = cls;
+  return e;
 }
 
 $("selectedDate").value = localDate();
 $("today").textContent = persianDate(localDate());
-
 $("selectedDate").addEventListener("change", render);
+$("entryDate").addEventListener("change", () => { $("entryPersian").textContent = persianDate($("entryDate").value); });
 
-$("entryDate").addEventListener("change", () => {
-  $("entryPersian").textContent =
-    persianDate($("entryDate").value);
-});
+// تغییر بین تب ورود و ساخت حساب
+function switchTab(toLogin) {
+  $("loginForm").hidden = !toLogin;
+  $("signupForm").hidden = toLogin;
+  $("tabLogin").classList.toggle("active", toLogin);
+  $("tabSignup").classList.toggle("active", !toLogin);
+  $("loginMessage").textContent = "";
+}
 
-$("loginForm").addEventListener("submit", async event => {
-  event.preventDefault();
+$("tabLogin").onclick = () => switchTab(true);
+$("tabSignup").onclick = () => switchTab(false);
 
+// فرم ورود
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
   $("loginMessage").textContent = "در حال ورود...";
-
   try {
-    await auth.signInWithEmailAndPassword(
-      $("email").value.trim(),
-      $("password").value
-    );
-
+    await auth.signInWithEmailAndPassword($("email").value.trim().toLowerCase(), $("password").value);
     $("password").value = "";
     $("loginMessage").textContent = "";
-  } catch (error) {
-    $("loginMessage").textContent =
-      "ورود ناموفق بود؛ اینترنت و مشخصات حساب را بررسی کنید.";
+  } catch (err) {
+    let m = "ورود ناموفق بود؛ اتصال اینترنت و مشخصات را بررسی کنید.";
+    if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password") m = "ایمیل یا رمز عبور اشتباه است.";
+    if (err.code === "auth/user-not-found") m = "این حساب وجود ندارد؛ اول روی «ساخت حساب» بزنید.";
+    if (err.code === "auth/invalid-email") m = "فرمت ایمیل صحیح نیست.";
+    $("loginMessage").textContent = m;
+  }
+});
+
+// فرم ساخت حساب
+$("signupForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("signupEmail").value.trim().toLowerCase();
+  const p1 = $("signupPassword").value;
+  const p2 = $("signupPassword2").value;
+
+  if (email !== ownerAllowed && email !== viewerAllowed) {
+    $("loginMessage").textContent = "این ایمیل اجازه ثبت‌نام ندارد. فقط ایمیل مدیر و همکار مجاز است.";
+    return;
+  }
+  if (p1.length < 6) {
+    $("loginMessage").textContent = "رمز عبور باید حداقل ۶ حرف باشد.";
+    return;
+  }
+  if (p1 !== p2) {
+    $("loginMessage").textContent = "تکرار رمز عبور مطابقت ندارد.";
+    return;
+  }
+
+  $("loginMessage").textContent = "در حال ساخت حساب...";
+  try {
+    await auth.createUserWithEmailAndPassword(email, p1);
+    $("signupPassword").value = "";
+    $("signupPassword2").value = "";
+    $("loginMessage").textContent = "";
+    toast("حساب با موفقیت ساخته شد و وارد شدید.");
+  } catch (err) {
+    let m = "ساخت حساب انجام نشد.";
+    if (err.code === "auth/email-already-in-use") {
+      m = "این حساب قبلاً ساخته شده؛ لطفاً از تب ورود وارد شوید.";
+      switchTab(true);
+    }
+    if (err.code === "auth/weak-password") m = "رمز عبور باید حداقل ۶ رقم یا کاراکتر باشد.";
+    $("loginMessage").textContent = m;
   }
 });
 
 $("logout").onclick = async () => {
-  if (records.some(r => r.pending)) {
-    toast("ابتدا اجازه دهید اطلاعات ارسال شوند.");
-    return;
-  }
-
   await auth.signOut();
 };
 
 async function start() {
-  try {
-    await db.enablePersistence({
-      synchronizeTabs: true
-    });
-  } catch (error) {
-    toast("ذخیره آفلاین دائمی در این مرورگر فعال نشد.");
-  }
+  try { await db.enablePersistence({ synchronizeTabs: true }); } catch (e) {}
 
   auth.onAuthStateChanged(user => {
-    if (unsubscribe) {
-      unsubscribe();
-      unsubscribe = null;
-    }
-
+    if (unsubscribe) { unsubscribe(); unsubscribe = null; }
     records = [];
     isOwner = false;
-
     $("manager").hidden = true;
-    $("editor").close();
+    try { $("editor").close(); } catch (e) {}
 
     if (!user) {
       $("app").hidden = true;
@@ -133,92 +135,48 @@ async function start() {
       return;
     }
 
-    if (user.uid !== OWNER_UID &&
-        user.uid !== VIEWER_UID) {
+    const email = (user.email || "").toLowerCase().trim();
+    if (email !== ownerAllowed && email !== viewerAllowed) {
       auth.signOut();
-      $("loginMessage").textContent =
-        "این حساب اجازه ورود ندارد.";
+      $("loginMessage").textContent = "این ایمیل در لیست دسترسی قرار ندارد.";
       return;
     }
 
-    isOwner = user.uid === OWNER_UID;
-
+    isOwner = email === ownerAllowed;
     $("login").hidden = true;
     $("app").hidden = false;
-
     $("manager").hidden = !isOwner;
-
-    $("role").textContent = isOwner
-      ? "👑 مدیر نانوایی"
-      : "👁️ مشاهده‌گر";
+    $("role").textContent = isOwner ? "👑 مدیر نانوایی" : "👁️ مشاهده‌گر";
 
     render();
 
-    unsubscribe = entries.onSnapshot(
-      { includeMetadataChanges: true },
-
-      snapshot => {
-        records = snapshot.docs.map(doc => ({
-          ...doc.data(),
-          id: doc.id,
-          pending: doc.metadata.hasPendingWrites
-        }));
-
-        if (snapshot.metadata.hasPendingWrites) {
-          $("status").textContent =
-            "🟡 اطلاعات در انتظار ارسال";
-        } else if (snapshot.metadata.fromCache) {
-          $("status").textContent =
-            "🟠 نمایش اطلاعات ذخیره‌شده";
-        } else {
-          $("status").textContent =
-            "🟢 اطلاعات همگام‌سازی شده";
-        }
-
-        render();
-      },
-
-      () => {
-        $("status").textContent =
-          "🔴 خطای دریافت اطلاعات یا دسترسی";
-      }
-    );
+    unsubscribe = entries.onSnapshot({ includeMetadataChanges: true }, snap => {
+      records = snap.docs.map(d => ({ ...d.data(), id: d.id, pending: d.metadata.hasPendingWrites }));
+      if (snap.metadata.hasPendingWrites) $("status").textContent = "🟡 اطلاعات در انتظار ارسال";
+      else if (snap.metadata.fromCache) $("status").textContent = "🟠 نمایش آفلاین";
+      else $("status").textContent = "🟢 متصل و هماهنگ";
+      render();
+    }, () => {
+      $("status").textContent = "🔴 خطا در دریافت اطلاعات";
+    });
   });
 }
 
 function render() {
   const date = $("selectedDate").value;
-
   $("persianDate").textContent = persianDate(date);
-
   const daily = records.filter(r => r.date === date);
-
   const sales = daily.filter(r => r.type === "sale");
 
-  const money = sales.reduce(
-    (sum, r) => sum + r.money, 0
-  );
-
-  const bagMoney = sales.reduce(
-    (sum, r) => sum + r.bags * r.bagPrice, 0
-  );
-
-  const bags = sales.reduce(
-    (sum, r) => sum + r.bags, 0
-  );
-
-  const bread = sales.reduce(
-    (sum, r) => sum + r.bread, 0
-  );
-
-  const baked = daily.reduce((sum, r) =>
-    sum + (r.type === "bake" ? r.amount : 0), 0
-  );
-
-  const inventory = records.reduce((sum, r) => {
-    if (r.type === "receive") return sum + r.amount;
-    if (r.type === "bake") return sum - r.amount;
-    return sum;
+  const money = sales.reduce((s, r) => s + (r.money || 0), 0);
+  const bagMoney = sales.reduce((s, r) => s + (r.bags || 0) * (r.bagPrice || 5000), 0);
+  const bags = sales.reduce((s, r) => s + (r.bags || 0), 0);
+  const bread = sales.reduce((s, r) => s + (r.bread || 0), 0);
+  const baked = daily.reduce((s, r) => s + (r.type === "bake" ? r.amount : 0), 0);
+  const inventory = records.reduce((s, r) => {
+    if (r.type === "receive") return s + r.amount;
+    if (r.type === "bake") return s - r.amount;
+    return s;
   }, 0);
 
   $("total").textContent = format(money + bagMoney);
@@ -228,148 +186,79 @@ function render() {
   $("breadCount").textContent = format(bread);
   $("baked").textContent = format(baked);
   $("stock").textContent = format(inventory);
-
-  $("stock").style.color =
-    inventory < 10 ? "#c43d31" : "";
+  $("stock").style.color = inventory < 10 ? "#c43d31" : "";
 
   const groups = new Map();
-
   for (const sale of sales) {
-    if (!groups.has(sale.village)) {
-      groups.set(sale.village, {
-        bread: 0,
-        bags: 0,
-        money: 0,
-        bagMoney: 0
-      });
-    }
-
+    if (!groups.has(sale.village)) groups.set(sale.village, { bread: 0, bags: 0, money: 0, bagMoney: 0 });
     const g = groups.get(sale.village);
-
-    g.bread += sale.bread;
-    g.bags += sale.bags;
-    g.money += sale.money;
-    g.bagMoney += sale.bags * sale.bagPrice;
+    g.bread += sale.bread || 0;
+    g.bags += sale.bags || 0;
+    g.money += sale.money || 0;
+    g.bagMoney += (sale.bags || 0) * (sale.bagPrice || 5000);
   }
 
   $("villages").replaceChildren();
-
   for (const [name, g] of groups) {
     const card = document.createElement("article");
     card.className = "report";
-
     card.append(
       node("h3", "🏘️ " + name),
-
-      node("p",
-        "🫓 تعداد نان: " + format(g.bread)),
-
-      node("p",
-        "🛍️ تعداد نایلون: " + format(g.bags)),
-
-      node("p",
-        "مبلغ نان: " + format(g.money) + " تومان"),
-
-      node("p",
-        "مبلغ نایلون: " +
-        format(g.bagMoney) + " تومان"),
-
-      node("strong",
-        "جمع کل: " +
-        format(g.money + g.bagMoney) + " تومان")
+      node("p", "🫓 تعداد نان: " + format(g.bread)),
+      node("p", "🛍️ تعداد نایلون: " + format(g.bags)),
+      node("p", "مبلغ نان: " + format(g.money) + " تومان"),
+      node("p", "مبلغ نایلون: " + format(g.bagMoney) + " تومان"),
+      node("strong", "جمع کل: " + format(g.money + g.bagMoney) + " تومان")
     );
-
     $("villages").append(card);
   }
-
-  if (!groups.size) {
-    $("villages").append(
-      node("p", "برای این روز فروشی ثبت نشده است.")
-    );
-  }
+  if (!groups.size) $("villages").append(node("p", "برای این روز فروشی ثبت نشده است."));
 
   $("villageList").replaceChildren();
-
-  const names = new Set(
-    records.filter(r => r.type === "sale")
-      .map(r => r.village)
-  );
-
-  for (const name of names) {
-    const option = document.createElement("option");
-    option.value = name;
-    $("villageList").append(option);
+  const names = new Set(records.filter(r => r.type === "sale").map(r => r.village));
+  for (const n of names) {
+    const o = document.createElement("option");
+    o.value = n;
+    $("villageList").append(o);
   }
 
   $("records").replaceChildren();
-
-  daily.sort((a, b) => b.createdAt - a.createdAt);
-
+  daily.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   for (const r of daily) {
     const card = document.createElement("article");
     card.className = "record";
-
     const text = r.type === "sale"
-      ? "🚚 " + r.village + " — " +
-        format(r.money + r.bags * r.bagPrice) +
-        " تومان"
-      : (r.type === "bake"
-          ? "🔥 پخت: "
-          : "🌾 دریافت آرد: ") +
-        format(r.amount) + " گونی";
+      ? "🚚 " + r.village + " — " + format((r.money || 0) + (r.bags || 0) * (r.bagPrice || 5000)) + " تومان"
+      : (r.type === "bake" ? "🔥 پخت: " : "🌾 دریافت آرد: ") + format(r.amount || 0) + " گونی";
 
     card.append(node("p", text));
-
-    card.append(
-      node("small",
-        new Date(r.createdAt).toLocaleTimeString(
-          "fa-IR",
-          { hour: "2-digit", minute: "2-digit" }
-        ) + (r.pending ? " — در انتظار ارسال" : ""))
-    );
+    card.append(node("small", new Date(r.createdAt || Date.now()).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" }) + (r.pending ? " — در انتظار ارسال" : "")));
 
     if (isOwner) {
       const row = document.createElement("div");
       row.className = "edit-row";
-
       const edit = node("button", "ویرایش");
       edit.onclick = () => openEditor(r.type, r);
-
       const del = node("button", "حذف", "delete");
-
       del.onclick = () => {
         if (!isOwner) return;
-
         if (confirm("این اطلاعات حذف شود؟")) {
-          entries.doc(r.id).delete().catch(() => {
-            toast("حذف اطلاعات انجام نشد.");
-          });
+          entries.doc(r.id).delete().catch(() => toast("حذف انجام نشد."));
         }
       };
-
       row.append(edit, del);
       card.append(row);
     }
-
     $("records").append(card);
   }
-
-  if (!daily.length) {
-    $("records").append(
-      node("p", "هنوز اطلاعاتی ثبت نشده است.")
-    );
-  }
+  if (!daily.length) $("records").append(node("p", "هنوز اطلاعاتی ثبت نشده است."));
 }
 
 function updatePreview() {
   const money = Number($("money").value) || 0;
   const bags = Number($("bags").value) || 0;
-
-  $("bagPreview").textContent =
-    format(bags * bagPrice) + " تومان";
-
-  $("sumPreview").textContent =
-    format(money + bags * bagPrice) + " تومان";
+  $("bagPreview").textContent = format(bags * bagPrice) + " تومان";
+  $("sumPreview").textContent = format(money + bags * bagPrice) + " تومان";
 }
 
 $("money").addEventListener("input", updatePreview);
@@ -377,24 +266,14 @@ $("bags").addEventListener("input", updatePreview);
 
 function openEditor(type, record = null) {
   if (!isOwner) return;
-
   currentType = type;
   editingId = record ? record.id : null;
-
   $("entryForm").reset();
-
-  $("formTitle").textContent = record
-    ? "ویرایش اطلاعات"
-    : titles[type];
-
-  $("entryDate").value =
-    record?.date || $("selectedDate").value;
-
-  $("entryPersian").textContent =
-    persianDate($("entryDate").value);
+  $("formTitle").textContent = record ? "ویرایش اطلاعات" : titles[type];
+  $("entryDate").value = record?.date || $("selectedDate").value;
+  $("entryPersian").textContent = persianDate($("entryDate").value);
 
   const sale = type === "sale";
-
   $("saleFields").hidden = !sale;
   $("flourFields").hidden = sale;
 
@@ -402,7 +281,6 @@ function openEditor(type, record = null) {
     $(id).disabled = !sale;
     $(id).required = sale;
   }
-
   $("amount").disabled = sale;
   $("amount").required = !sale;
 
@@ -413,25 +291,18 @@ function openEditor(type, record = null) {
   $("amount").value = record?.amount ?? "";
 
   updatePreview();
-
-  $("editor").showModal();
+  if (!$("editor").open) $("editor").showModal();
 }
 
-document.querySelectorAll("[data-form]").forEach(button => {
-  button.onclick = () => openEditor(button.dataset.form);
-});
-
+document.querySelectorAll("[data-form]").forEach(b => { b.onclick = () => openEditor(b.dataset.form); });
 $("cancel").onclick = () => $("editor").close();
 
 $("entryForm").addEventListener("submit", event => {
   event.preventDefault();
-
-  if (!isOwner || auth.currentUser?.uid !== OWNER_UID) {
-    return;
-  }
+  const curEmail = (auth.currentUser?.email || "").toLowerCase().trim();
+  if (!isOwner || curEmail !== ownerAllowed) return;
 
   const old = records.find(r => r.id === editingId);
-
   const data = {
     type: currentType,
     date: $("entryDate").value,
@@ -446,43 +317,23 @@ $("entryForm").addEventListener("submit", event => {
     data.bags = Number($("bags").value);
     data.bagPrice = old?.bagPrice ?? bagPrice;
 
-    if (!data.village ||
-        ![data.bread, data.money, data.bags].every(
-          n => Number.isSafeInteger(n) && n >= 0
-        )) {
+    if (!data.village || ![data.bread, data.money, data.bags].every(n => Number.isSafeInteger(n) && n >= 0)) {
       alert("اطلاعات فروش را درست وارد کنید.");
       return;
     }
   } else {
     data.amount = Number($("amount").value);
-
-    if (!Number.isFinite(data.amount) ||
-        data.amount <= 0) {
+    if (!Number.isFinite(data.amount) || data.amount <= 0) {
       alert("مقدار گونی معتبر نیست.");
       return;
     }
   }
 
-  const ref = editingId
-    ? entries.doc(editingId)
-    : entries.doc();
-
-  ref.set(data).catch(() => {
-    toast("ذخیره در سرور انجام نشد؛ اطلاعات را بررسی کنید.");
-  });
-
+  const ref = editingId ? entries.doc(editingId) : entries.doc();
+  ref.set(data).catch(() => toast("ذخیره در سرور انجام نشد."));
   $("selectedDate").value = data.date;
-
   $("editor").close();
-
   toast("درخواست ذخیره ثبت شد.");
 });
 
 start();
-
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js")
-    .catch(() => {
-      toast("بارگذاری آفلاین فعال نشد.");
-    });
-}
