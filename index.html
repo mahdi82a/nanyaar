@@ -2,185 +2,180 @@
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport"
-        content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#07594b">
   <title>نان‌یار</title>
-
   <link rel="stylesheet" href="./style.css">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg">
+  <style>
+    /* استایل اختصاصی و تضمینی برای تب‌های ورود و ثبت‌نام */
+    .auth-tabs {
+      display: flex;
+      gap: 8px;
+      margin: 18px 0;
+      background: #e7efed;
+      padding: 5px;
+      border-radius: 14px;
+    }
+    .auth-tabs button {
+      flex: 1;
+      padding: 10px;
+      font-size: 15px;
+      font-weight: bold;
+      border-radius: 10px;
+      background: transparent;
+      color: #064c42;
+      border: none;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .auth-tabs button.active {
+      background: #087968;
+      color: #ffffff;
+      box-shadow: 0 4px 12px #08796830;
+    }
+    .auth-help {
+      font-size: 12px;
+      color: #62827c;
+      margin-top: 10px;
+      display: block;
+      line-height: 1.6;
+    }
+  </style>
 </head>
-
 <body>
 
-<section id="login" class="login-box">
-  <div class="logo">🥖</div>
-  <h1>نان‌یار</h1>
-  <p>مدیریت هوشمند نانوایی</p>
+  <!-- صفحه ورود و ساخت حساب -->
+  <section id="login" class="login-box">
+    <div class="logo">🥖</div>
+    <h1>نان‌یار</h1>
+    <p>مدیریت هوشمند نانوایی</p>
 
-  <form id="loginForm">
-    <input id="email" type="email"
-           placeholder="ایمیل" autocomplete="username" required>
-
-    <input id="password" type="password"
-           placeholder="رمز عبور"
-           autocomplete="current-password" required>
-
-    <button type="submit">ورود به برنامه</button>
-  </form>
-
-  <p id="loginMessage"></p>
-</section>
-
-<main id="app" hidden>
-
-  <header>
-    <div class="header-row">
-      <h1>🥖 نان‌یار</h1>
-      <button id="logout" class="small">خروج</button>
+    <!-- تب‌های انتخاب ورود یا ساخت حساب -->
+    <div class="auth-tabs">
+      <button type="button" id="tabLogin" class="active">ورود</button>
+      <button type="button" id="tabSignup">ساخت حساب</button>
     </div>
 
-    <p id="role"></p>
-    <p id="today"></p>
+    <!-- فرم ورود -->
+    <form id="loginForm">
+      <input id="email" type="email" placeholder="ایمیل خود را وارد کنید" autocomplete="username" required>
+      <input id="password" type="password" placeholder="رمز عبور" autocomplete="current-password" required>
+      <button type="submit">ورود به برنامه</button>
+    </form>
 
-    <div class="status" id="status">
-      در حال دریافت اطلاعات...
-    </div>
-  </header>
+    <!-- فرم ساخت حساب -->
+    <form id="signupForm" hidden>
+      <input id="signupEmail" type="email" placeholder="ایمیل مجاز (مدیر یا همکار)" autocomplete="username" required>
+      <input id="signupPassword" type="password" placeholder="رمز عبور جدید (حداقل ۶ حرف)" autocomplete="new-password" required>
+      <input id="signupPassword2" type="password" placeholder="تکرار رمز عبور" autocomplete="new-password" required>
+      <button type="submit">ثبت و ساخت حساب</button>
+      <small class="auth-help">فقط ایمیل مدیر و همکار که در تنظیمات وارد شده می‌توانند حساب بسازند.</small>
+    </form>
 
-  <div class="content">
+    <p id="loginMessage"></p>
+  </section>
 
-    <div class="date-picker">
-      <label for="selectedDate">📅 انتخاب تاریخ گزارش</label>
-      <input type="date" id="selectedDate">
-      <small id="persianDate"></small>
-    </div>
+  <!-- صفحه اصلی برنامه پس از ورود -->
+  <main id="app" hidden>
+    <header>
+      <div class="header-row">
+        <h1>🥖 نان‌یار</h1>
+        <button id="logout" class="small">خروج</button>
+      </div>
+      <p id="role"></p>
+      <p id="today"></p>
+      <div class="status" id="status">در حال دریافت اطلاعات...</div>
+    </header>
 
-    <section class="income">
-      <span>مجموع فروش روز</span>
-      <h2 id="total">۰</h2>
-      <small>تومان</small>
+    <div class="content">
+      <div class="date-picker">
+        <label for="selectedDate">📅 انتخاب تاریخ گزارش</label>
+        <input type="date" id="selectedDate">
+        <small id="persianDate"></small>
+      </div>
 
-      <div class="income-details">
-        <div>
-          <p>🫓 مبلغ نان</p>
-          <strong id="breadMoney">۰</strong>
+      <section class="income">
+        <span>مجموع فروش روز</span>
+        <h2 id="total">۰</h2>
+        <small>تومان</small>
+        <div class="income-details">
+          <div><p>🫓 مبلغ نان</p><strong id="breadMoney">۰</strong></div>
+          <div><p>🛍️ مبلغ نایلون</p><strong id="bagMoney">۰</strong></div>
         </div>
+      </section>
 
-        <div>
-          <p>🛍️ مبلغ نایلون</p>
-          <strong id="bagMoney">۰</strong>
+      <section class="grid">
+        <article class="card green"><span>🌾</span><p>موجودی فعلی انبار</p><strong id="stock">۰</strong><small>گونی</small></article>
+        <article class="card orange"><span>🔥</span><p>پخت روز</p><strong id="baked">۰</strong><small>گونی</small></article>
+        <article class="card blue"><span>🫓</span><p>نان تحویلی</p><strong id="breadCount">۰</strong><small>عدد</small></article>
+        <article class="card purple"><span>🛍️</span><p>نایلون</p><strong id="bagCount">۰</strong><small>عدد</small></article>
+      </section>
+
+      <section id="manager" hidden>
+        <h3>دسترسی سریع</h3>
+        <div class="actions">
+          <button data-form="sale">🚚<br>ثبت فروش</button>
+          <button data-form="bake">🔥<br>ثبت پخت</button>
+          <button data-form="receive">🌾<br>دریافت آرد</button>
+        </div>
+      </section>
+
+      <h3>گزارش روستاها</h3>
+      <div id="villages"></div>
+
+      <h3>سوابق روز</h3>
+      <div id="records"></div>
+    </div>
+  </main>
+
+  <!-- دیالوگ ثبت و ویرایش -->
+  <dialog id="editor">
+    <form id="entryForm">
+      <h2 id="formTitle"></h2>
+      <label for="entryDate">تاریخ</label>
+      <input type="date" id="entryDate" required>
+      <small id="entryPersian"></small>
+
+      <div id="saleFields">
+        <label for="village">نام روستا</label>
+        <input id="village" list="villageList" maxlength="80" placeholder="نام روستا">
+        <datalist id="villageList"></datalist>
+
+        <label for="bread">تعداد نان تحویلی</label>
+        <input id="bread" type="number" min="0" step="1" inputmode="numeric">
+
+        <label for="money">مبلغ نان به تومان</label>
+        <input id="money" type="number" min="0" step="1" inputmode="numeric">
+
+        <label for="bags">تعداد نایلون</label>
+        <input id="bags" type="number" min="0" step="1" inputmode="numeric">
+
+        <div class="preview">
+          <p>قیمت هر نایلون: ۵٬۰۰۰ تومان</p>
+          <p>مبلغ نایلون: <b id="bagPreview">۰</b></p>
+          <h3>جمع کل: <span id="sumPreview">۰</span></h3>
         </div>
       </div>
-    </section>
 
-    <section class="grid">
-
-      <article class="card green">
-        <span>🌾</span>
-        <p>موجودی فعلی انبار</p>
-        <strong id="stock">۰</strong>
-        <small>گونی</small>
-      </article>
-
-      <article class="card orange">
-        <span>🔥</span>
-        <p>پخت روز</p>
-        <strong id="baked">۰</strong>
-        <small>گونی</small>
-      </article>
-
-      <article class="card blue">
-        <span>🫓</span>
-        <p>نان تحویلی</p>
-        <strong id="breadCount">۰</strong>
-        <small>عدد</small>
-      </article>
-
-      <article class="card purple">
-        <span>🛍️</span>
-        <p>نایلون</p>
-        <strong id="bagCount">۰</strong>
-        <small>عدد</small>
-      </article>
-
-    </section>
-
-    <section id="manager" hidden>
-      <h3>دسترسی سریع</h3>
-
-      <div class="actions">
-        <button data-form="sale">🚚<br>ثبت فروش</button>
-        <button data-form="bake">🔥<br>ثبت پخت</button>
-        <button data-form="receive">🌾<br>دریافت آرد</button>
+      <div id="flourFields">
+        <label for="amount">تعداد گونی آرد</label>
+        <input id="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="مثلاً ۱۲٫۵">
       </div>
-    </section>
 
-    <h3>گزارش روستاها</h3>
-    <div id="villages"></div>
+      <button type="submit">ذخیره اطلاعات</button>
+      <button type="button" id="cancel" class="secondary">انصراف</button>
+    </form>
+  </dialog>
 
-    <h3>سوابق روز</h3>
-    <div id="records"></div>
+  <div id="toast" hidden></div>
 
-  </div>
-</main>
-
-<dialog id="editor">
-
-  <form id="entryForm">
-    <h2 id="formTitle"></h2>
-
-    <label for="entryDate">تاریخ</label>
-    <input type="date" id="entryDate" required>
-    <small id="entryPersian"></small>
-
-    <div id="saleFields">
-      <label for="village">نام روستا</label>
-      <input id="village" list="villageList"
-             maxlength="80" placeholder="نام روستا">
-      <datalist id="villageList"></datalist>
-
-      <label for="bread">تعداد نان تحویلی</label>
-      <input id="bread" type="number"
-             min="0" step="1" inputmode="numeric">
-
-      <label for="money">مبلغ نان به تومان</label>
-      <input id="money" type="number"
-             min="0" step="1" inputmode="numeric">
-
-      <label for="bags">تعداد نایلون</label>
-      <input id="bags" type="number"
-             min="0" step="1" inputmode="numeric">
-
-      <div class="preview">
-        <p>قیمت هر نایلون: ۵٬۰۰۰ تومان</p>
-        <p>مبلغ نایلون: <b id="bagPreview">۰</b></p>
-        <h3>جمع کل: <span id="sumPreview">۰</span></h3>
-      </div>
-    </div>
-
-    <div id="flourFields">
-      <label for="amount">تعداد گونی آرد</label>
-      <input id="amount" type="number"
-             min="0.01" step="0.01"
-             inputmode="decimal" placeholder="مثلاً ۱۲٫۵">
-    </div>
-
-    <button type="submit">ذخیره اطلاعات</button>
-    <button type="button" id="cancel"
-            class="secondary">انصراف</button>
-  </form>
-
-</dialog>
-
-<div id="toast" hidden></div>
-
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="./firebase-config.js"></script>
-<script src="./app.js"></script>
-
+  <!-- کتابخانه‌های فایربیس -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="./firebase-config.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>
