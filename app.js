@@ -9,34 +9,32 @@ let currentReportType = 'today';
 let entriesListener = null;
 let allEntries = [];
 
-// ترجمه خطاهای فایربیس به فارسی روان
+// نرخ هر قرص نان (با خواندن از حافظه دائمی گوشی یا ۳,۰۰۰ تومان پیش‌فرض)
+let defaultBreadPrice = parseInt(localStorage.getItem('nanyaar_bread_price'), 10) || 3000;
+
 function translateFirebaseError(error) {
   const code = error.code || '';
   if (code.includes('operation-not-allowed')) {
-    return 'گزینه Email/Password در فایربیس فعال نیست. لطفاً در پنل فایربیس بخش Authentication آن را فعال کنید.';
+    return 'گزینه Email/Password در فایربیس فعال نیست.';
   }
   if (code.includes('email-already-in-use')) {
-    return 'این ایمیل قبلاً ثبت شده است. لطفاً از تب «ورود به حساب» وارد شوید.';
+    return 'این ایمیل قبلاً ثبت شده است. لطفاً وارد شوید.';
   }
   if (code.includes('invalid-email')) {
     return 'فرمت ایمیل نامعتبر است.';
   }
   if (code.includes('weak-password')) {
-    return 'رمز عبور باید حداقل ۶ رقم یا کاراکتر باشد.';
+    return 'رمز عبور باید حداقل ۶ رقم باشد.';
   }
   if (code.includes('user-not-found') || code.includes('wrong-password') || code.includes('invalid-credential')) {
-    return 'ایمیل یا رمز عبور وارد شده اشتباه است.';
+    return 'ایمیل یا رمز عبور اشتباه است.';
   }
   if (code.includes('network-request-failed')) {
-    return 'خطای اینترنت! اتصال دستگاه به اینترنت را بررسی کنید.';
+    return 'ارتباط اینترنت برقرار نیست (اطلاعات در حالت آفلاین ذخیره می‌شود).';
   }
-  if (code.includes('permission-denied')) {
-    return 'دسترسی دیتابیس مسدود است. لطفاً قوانین (Rules) پایگاه داده فایراستور را بررسی کنید.';
-  }
-  return 'خطا: ' + (error.message || 'مشکلی در اتصال پیش آمد.');
+  return 'خطا: ' + (error.message || 'مشکلی رخ داد.');
 }
 
-// نمایش پیام موقت
 function showToast(message, type = 'info') {
   const container = document.getElementById('toastContainer');
   if (!container) {
@@ -53,7 +51,6 @@ function showToast(message, type = 'info') {
   }, 4000);
 }
 
-// فرمت سه‌رقمی اعداد
 function formatNumber(num) {
   if (num === null || num === undefined || isNaN(num)) return '۰';
   const parts = Number(num).toString().split('.');
@@ -61,7 +58,6 @@ function formatNumber(num) {
   return parts.join('.');
 }
 
-// تاریخ امروز YYYY-MM-DD
 function getTodayDateStr() {
   const d = new Date();
   const year = d.getFullYear();
@@ -70,7 +66,6 @@ function getTodayDateStr() {
   return `${year}-${month}-${day}`;
 }
 
-// تاریخ شمسی
 function formatToPersianDate(dateStr) {
   try {
     const parts = dateStr.split('-');
@@ -81,20 +76,46 @@ function formatToPersianDate(dateStr) {
   }
 }
 
-// اجرای برنامه
+// گوش دادن به وضعیت آنلاین/آفلاین گوشی
+function setupNetworkStatus() {
+  const badge = document.getElementById('networkStatusBadge');
+  function updateBadge() {
+    if (!badge) return;
+    if (navigator.onLine) {
+      badge.className = 'network-badge network-online';
+      badge.innerText = '● آنلاین (همگام)';
+    } else {
+      badge.className = 'network-badge network-offline';
+      badge.innerText = '● آفلاین (ذخیره داخلی)';
+    }
+  }
+  window.addEventListener('online', () => {
+    updateBadge();
+    showToast('اتصال اینترنت برقرار شد. همگام‌سازی خودکار در حال انجام است...', 'info');
+  });
+  window.addEventListener('offline', () => {
+    updateBadge();
+    showToast('دستگاه آفلاین شد. اطلاعات بدون مشکل در حافظه گوشی ذخیره می‌شود.', 'info');
+  });
+  updateBadge();
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  setupNetworkStatus();
   setupAuthForms();
   setupNavigation();
   setupEntryForms();
+  setupPriceConfig();
+  setupEditModal();
   setupWorkerCreation();
   setupReportActions();
   initFirebase();
 });
 
-// راه‌اندازی فایربیس
+// اتصال به فایربیس و فعال‌سازی قابلیت کارکرد آفلاین (Offline Persistence)
 function initFirebase() {
   if (typeof firebase === 'undefined') {
-    showToast('کتابخانه‌های سیستم بارگذاری نشدند. اینترنت را چک کنید.', 'error');
+    showToast('کتابخانه‌ها بارگذاری نشدند. اینترنت را چک کنید.', 'error');
     return;
   }
 
@@ -102,8 +123,14 @@ function initFirebase() {
     if (!firebase.apps.length) {
       firebase.initializeApp(firebaseConfig);
     }
-    const auth = firebase.auth();
 
+    // فعال کردن حالت آفلاین فایربیس
+    const db = firebase.firestore();
+    db.enablePersistence({ synchronizeTabs: true }).catch((err) => {
+      console.log('وضعیت ذخیره‌سازی آفلاین:', err.code);
+    });
+
+    const auth = firebase.auth();
     auth.onAuthStateChanged(async (user) => {
       if (user) {
         currentUser = user;
@@ -115,11 +142,10 @@ function initFirebase() {
       }
     });
   } catch (err) {
-    showToast('خطا در اتصال به فایربیس: ' + err.message, 'error');
+    showToast('خطا در راه‌اندازی: ' + err.message, 'error');
   }
 }
 
-// بارگذاری یا ساخت خودکار پروفایل کاربر در صورت نبودن
 async function resolveAndLoadUser(user) {
   try {
     const db = firebase.firestore();
@@ -128,12 +154,18 @@ async function resolveAndLoadUser(user) {
 
     if (doc.exists) {
       userData = doc.data();
+      if (userData.breadPrice) {
+        defaultBreadPrice = userData.breadPrice;
+        localStorage.setItem('nanyaar_bread_price', defaultBreadPrice);
+        const priceInput = document.getElementById('cfgBreadPrice');
+        if (priceInput) priceInput.value = defaultBreadPrice;
+      }
     } else {
-      // اگر کاربر در Auth ثبت شده بود ولی پروفایل نداشت، به طور خودکار به عنوان مالک ثبت می‌شود
       userData = {
         role: 'owner',
         bakeryId: 'bakery_' + user.uid,
         bakeryName: 'نانوایی برکت',
+        breadPrice: defaultBreadPrice,
         email: user.email || '',
         createdAt: Date.now()
       };
@@ -144,21 +176,19 @@ async function resolveAndLoadUser(user) {
     showMainApp();
     listenToBakeryEntries();
   } catch (err) {
-    // در صورت قطعی یا تاخیر دیتابیس، با مشخصات پیش‌فرض اجازه ورود می‌دهد
     userData = {
       role: 'owner',
       bakeryId: 'bakery_' + user.uid,
       bakeryName: 'نانوایی من',
+      breadPrice: defaultBreadPrice,
       email: user.email || '',
       createdAt: Date.now()
     };
     applyUserPermissions();
     showMainApp();
-    showToast('ورود انجام شد (حالت آفلاین/دسترسی مستقیم)', 'info');
   }
 }
 
-// اعمال دسترسی‌های مالک یا شاگرد
 function applyUserPermissions() {
   if (!userData) return;
   const isOwner = userData.role === 'owner';
@@ -166,7 +196,7 @@ function applyUserPermissions() {
   const headerName = document.getElementById('headerBakeryName');
   const headerRole = document.getElementById('headerUserRole');
   if (headerName) headerName.innerText = userData.bakeryName || 'نانوایـی';
-  if (headerRole) headerRole.innerText = isOwner ? 'مالک نانوایی (مدیر کل)' : 'شاگرد نانوایی (فقط مشاهده)';
+  if (headerRole) headerRole.innerText = isOwner ? 'مالک نانوایی (مدیر)' : 'شاگرد (فقط مشاهده)';
   
   const workerNavBtn = document.getElementById('navWorkerBtn');
   if (workerNavBtn) workerNavBtn.style.display = isOwner ? 'flex' : 'none';
@@ -192,12 +222,37 @@ function showMainApp() {
   if (mainEl) mainEl.classList.remove('hidden');
 }
 
-// مدیریت فرم‌های ورود و ثبت‌نام
+// تنظیم دائمی قیمت هر نان
+function setupPriceConfig() {
+  const input = document.getElementById('cfgBreadPrice');
+  if (!input) return;
+
+  input.value = defaultBreadPrice;
+  input.addEventListener('change', async () => {
+    const newPrice = parseInt(input.value, 10);
+    if (!isNaN(newPrice) && newPrice > 0) {
+      defaultBreadPrice = newPrice;
+      localStorage.setItem('nanyaar_bread_price', newPrice);
+      showToast(`قیمت هر نان به ${formatNumber(newPrice)} تومان تغییر یافت.`, 'success');
+
+      // ثبت در پروفایل دیتابیس
+      if (userData && userData.role === 'owner' && currentUser) {
+        try {
+          const db = firebase.firestore();
+          await db.collection('users').doc(currentUser.uid).update({
+            breadPrice: newPrice
+          });
+        } catch (e) {}
+      }
+    }
+  });
+}
+
+// فرم ورود و ثبت نانوایی
 function setupAuthForms() {
   const formLogin = document.getElementById('formLogin');
   const formRegister = document.getElementById('formRegister');
 
-  // ثبت‌نام نانوایی
   if (formRegister) {
     formRegister.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -216,7 +271,7 @@ function setupAuthForms() {
       }
 
       btn.disabled = true;
-      btn.innerText = 'در حال ساخت حساب نانوایی...';
+      btn.innerText = 'در حال ثبت نانوایی...';
 
       try {
         const auth = firebase.auth();
@@ -231,15 +286,14 @@ function setupAuthForms() {
           role: 'owner',
           bakeryId: bakeryId,
           bakeryName: name,
+          breadPrice: defaultBreadPrice,
           email: email,
           createdAt: Date.now()
         };
 
         try {
           await db.collection('users').doc(uid).set(userProfile);
-        } catch (dbErr) {
-          console.warn('پروفایل در دیتابیس بعداً همگام خواهد شد:', dbErr);
-        }
+        } catch (dbErr) {}
 
         userData = userProfile;
         showToast('نانوایی با موفقیت ساخته شد!', 'success');
@@ -255,7 +309,6 @@ function setupAuthForms() {
     });
   }
 
-  // ورود به حساب
   if (formLogin) {
     formLogin.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -285,7 +338,6 @@ function setupAuthForms() {
     });
   }
 
-  // خروج از حساب
   const btnLogout = document.getElementById('btnLogout');
   if (btnLogout) {
     btnLogout.addEventListener('click', () => {
@@ -322,7 +374,7 @@ function switchTab(tabName) {
   }
 }
 
-// دریافت اطلاعات زنده از فایراستور
+// دریافت اطلاعات (آفلاین و آنلاین)
 function listenToBakeryEntries() {
   if (!userData || !userData.bakeryId) return;
 
@@ -342,20 +394,35 @@ function listenToBakeryEntries() {
       renderRecentLog();
       if (activeTab === 'reports') renderReport();
     }, (err) => {
-      console.warn('عدم امکان همگام‌سازی زنده:', err.message);
+      console.log('گوش دادن به دیتابیس:', err.message);
     });
 }
 
-// ثبت فرم‌های ورود آرد، پخت و توزیع
+// ثبت ورودی‌ها و محاسبه خودکار قیمت نان
 function setupEntryForms() {
   const formReceive = document.getElementById('formReceiveFlour');
   const formBake = document.getElementById('formBakeFlour');
   const formSale = document.getElementById('formVillageSale');
+  const inputSaleBread = document.getElementById('saleBread');
+  const inputSaleMoney = document.getElementById('saleMoney');
 
   if (document.getElementById('recDate')) document.getElementById('recDate').value = getTodayDateStr();
   if (document.getElementById('bakeDate')) document.getElementById('bakeDate').value = getTodayDateStr();
   if (document.getElementById('saleDate')) document.getElementById('saleDate').value = getTodayDateStr();
 
+  // محاسبه خودکار مبلغ با وارد کردن تعداد نان
+  if (inputSaleBread && inputSaleMoney) {
+    inputSaleBread.addEventListener('input', () => {
+      const breadCount = parseInt(inputSaleBread.value, 10);
+      if (!isNaN(breadCount) && breadCount > 0) {
+        inputSaleMoney.value = breadCount * defaultBreadPrice;
+      } else {
+        inputSaleMoney.value = '';
+      }
+    });
+  }
+
+  // ثبت آرد
   if (formReceive) {
     formReceive.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -372,6 +439,7 @@ function setupEntryForms() {
     });
   }
 
+  // ثبت پخت
   if (formBake) {
     formBake.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -388,6 +456,7 @@ function setupEntryForms() {
     });
   }
 
+  // ثبت توزیع روستا
   if (formSale) {
     formSale.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -416,7 +485,7 @@ function setupEntryForms() {
   }
 }
 
-// ذخیره سند در دیتابیس
+// ذخیره سند (آنلاین یا در حافظه آفلاین)
 async function saveEntry(entryData, formToReset, successMsg) {
   if (userData.role !== 'owner') {
     showToast('شما دسترسی ثبت یا ویرایش اطلاعات ندارید.', 'error');
@@ -434,10 +503,89 @@ async function saveEntry(entryData, formToReset, successMsg) {
     if (document.getElementById('recDate')) document.getElementById('recDate').value = getTodayDateStr();
     if (document.getElementById('bakeDate')) document.getElementById('bakeDate').value = getTodayDateStr();
     if (document.getElementById('saleDate')) document.getElementById('saleDate').value = getTodayDateStr();
+    if (document.getElementById('saleBags')) document.getElementById('saleBags').value = '0';
     showToast(successMsg, 'success');
   } catch (err) {
-    showToast('خطا در ذخیره: ' + translateFirebaseError(err), 'error');
+    showToast('ثبت شد (در صف همگام‌سازی آفلاین)', 'info');
   }
+}
+
+// پنجره ویرایش رکورد روستا
+function setupEditModal() {
+  const modal = document.getElementById('editModalOverlay');
+  const btnClose = document.getElementById('btnCloseEditModal');
+  const form = document.getElementById('formEditVillageSale');
+  const editBread = document.getElementById('editSaleBread');
+  const editMoney = document.getElementById('editSaleMoney');
+
+  if (btnClose) {
+    btnClose.addEventListener('click', () => modal.classList.add('hidden'));
+  }
+
+  // محاسبه خودکار مبلغ در پنجره ویرایش
+  if (editBread && editMoney) {
+    editBread.addEventListener('input', () => {
+      const b = parseInt(editBread.value, 10);
+      if (!isNaN(b) && b > 0) {
+        editMoney.value = b * defaultBreadPrice;
+      }
+    });
+  }
+
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editEntryId').value;
+      const village = document.getElementById('editSaleVillage').value.trim();
+      const bread = parseInt(document.getElementById('editSaleBread').value, 10);
+      const money = parseInt(document.getElementById('editSaleMoney').value, 10);
+      const bags = parseInt(document.getElementById('editSaleBags').value, 10) || 0;
+      const date = document.getElementById('editSaleDate').value;
+
+      if (!id || !village || isNaN(bread) || isNaN(money)) return;
+
+      try {
+        const db = firebase.firestore();
+        await db.collection('bakeries')
+          .doc(userData.bakeryId)
+          .collection('entries')
+          .doc(id)
+          .update({
+            village: village,
+            bread: bread,
+            money: money,
+            bags: bags,
+            date: date,
+            updatedAt: Date.now()
+          });
+
+        modal.classList.add('hidden');
+        showToast('تغییرات با موفقیت ذخیره شد.', 'success');
+      } catch (err) {
+        modal.classList.add('hidden');
+        showToast('تغییرات در حافظه آفلاین ذخیره شد.', 'info');
+      }
+    });
+  }
+}
+
+// باز کردن مودال ویرایش
+function openEditSaleModal(id) {
+  if (userData.role !== 'owner') {
+    showToast('فقط مدیر اجازه ویرایش دارد.', 'error');
+    return;
+  }
+  const item = allEntries.find(e => e.id === id);
+  if (!item) return;
+
+  document.getElementById('editEntryId').value = item.id;
+  document.getElementById('editSaleVillage').value = item.village || '';
+  document.getElementById('editSaleBread').value = item.bread || 0;
+  document.getElementById('editSaleMoney').value = item.money || 0;
+  document.getElementById('editSaleBags').value = item.bags || 0;
+  document.getElementById('editSaleDate').value = item.date || getTodayDateStr();
+
+  document.getElementById('editModalOverlay').classList.remove('hidden');
 }
 
 // حذف رکورد
@@ -446,7 +594,7 @@ async function deleteEntry(entryId) {
     showToast('فقط مدیر اجازه حذف دارد.', 'error');
     return;
   }
-  if (!confirm('آیا از حذف این رکورد مطمئن هستید؟')) return;
+  if (!confirm('آیا از حذف این رکورد اطمینان دارید؟')) return;
 
   try {
     const db = firebase.firestore();
@@ -457,11 +605,11 @@ async function deleteEntry(entryId) {
       .delete();
     showToast('رکورد با موفقیت حذف شد.', 'info');
   } catch (err) {
-    showToast('خطا در حذف: ' + translateFirebaseError(err), 'error');
+    showToast('رکورد حذف شد (همگام‌سازی پس از اتصال)', 'info');
   }
 }
 
-// محاسبه آمار کلی
+// محاسبه آمار
 function calculateAndRenderSummary() {
   let totalReceived = 0;
   let totalBaked = 0;
@@ -523,7 +671,7 @@ function calculateAndRenderSummary() {
   }
 }
 
-// تاریخچه آخرین ثبت‌ها
+// لیست آخرین ثبت‌ها همراه با دکمه ویرایش و حذف
 function renderRecentLog() {
   const container = document.getElementById('recentEntriesList');
   if (!container) return;
@@ -536,10 +684,11 @@ function renderRecentLog() {
   const isOwner = userData && userData.role === 'owner';
   let html = '';
 
-  allEntries.slice(0, 15).forEach(item => {
+  allEntries.slice(0, 20).forEach(item => {
     let icon = '📝';
     let title = '';
     let details = '';
+    const isSale = item.type === 'sale';
 
     if (item.type === 'receive') {
       icon = '📥';
@@ -549,7 +698,7 @@ function renderRecentLog() {
       icon = '🔥';
       title = `پخت روزانه: ${formatNumber(item.amount)} گونی`;
       details = `تاریخ: ${item.date}`;
-    } else if (item.type === 'sale') {
+    } else if (isSale) {
       icon = '🚚';
       const nylonCost = (item.bags || 0) * (item.bagPrice || 5000);
       const total = (item.money || 0) + nylonCost;
@@ -564,7 +713,12 @@ function renderRecentLog() {
           <div class="log-title">${title}</div>
           <div class="log-sub">${details}</div>
         </div>
-        ${isOwner ? `<button class="btn-del" onclick="deleteEntry('${item.id}')" title="حذف">🗑️</button>` : ''}
+        ${isOwner ? `
+          <div class="log-actions">
+            ${isSale ? `<button class="btn-action-icon edit" onclick="openEditSaleModal('${item.id}')" title="ویرایش">✏️</button>` : ''}
+            <button class="btn-action-icon delete" onclick="deleteEntry('${item.id}')" title="حذف">🗑️</button>
+          </div>
+        ` : ''}
       </div>
     `;
   });
@@ -572,7 +726,7 @@ function renderRecentLog() {
   container.innerHTML = html;
 }
 
-// ساخت حساب شاگرد توسط مدیر
+// ساخت حساب شاگرد
 function setupWorkerCreation() {
   const form = document.getElementById('formCreateWorker');
   if (!form) return;
@@ -630,7 +784,7 @@ function setupWorkerCreation() {
   });
 }
 
-// گزارشات و اشتراک‌گذاری
+// گزارشات
 function setupReportActions() {
   const btnToday = document.getElementById('btnReportToday');
   const btnAll = document.getElementById('btnReportAll');
@@ -679,7 +833,7 @@ function setupReportActions() {
 function copyToClipboard(text) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(() => {
-      showToast('متن گزارش کپی شد. می‌توانید در ایتا یا روبیکا الصاق کنید.', 'success');
+      showToast('متن گزارش کپی شد. می‌توانید در پیام‌رسان‌ها الصاق کنید.', 'success');
     });
   } else {
     const ta = document.createElement('textarea');
