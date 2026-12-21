@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>نان‌یار - مدیریت هوشمند نانوایی</title>
-  
+  <title>نان‌یار - مدیریت نانوایی</title>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -14,58 +14,26 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
   <style>
-    :root {
-      --primary: #15803d;
-      --primary-light: #22c55e;
-      --primary-dark: #166534;
-      --secondary: #d97706;
-      --secondary-light: #f59e0b;
-      --bg: #f8fafc;
-      --surface: #ffffff;
-      --card-border: #e2e8f0;
-      --text: #0f172a;
-      --text-muted: #64748b;
-      --danger: #ef4444;
-      --danger-bg: #fef2f2;
-      --info: #0284c7;
-      --info-bg: #f0f9ff;
-      --radius-sm: 8px;
-      --radius-md: 12px;
-      --radius-lg: 16px;
-      --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
-      --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.07), 0 2px 4px -2px rgba(0,0,0,0.05);
-      --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08), 0 4px 6px -4px rgba(0,0,0,0.04);
-    }
-
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: 'Vazirmatn', sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
 
     body {
-      background-color: var(--bg);
-      color: var(--text);
+      background-color: #f1f5f9;
+      color: #0f172a;
       min-height: 100vh;
       direction: rtl;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 600px;
-      margin: 0 auto;
-      padding: 12px 16px 80px 16px;
     }
 
     header {
-      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      background: #15803d;
       color: white;
-      padding: 16px;
-      box-shadow: var(--shadow-md);
+      padding: 14px 16px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
       position: sticky;
       top: 0;
       z-index: 50;
@@ -79,34 +47,14 @@
       align-items: center;
     }
 
-    .app-title-group {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .app-logo {
-      width: 40px;
-      height: 40px;
-      background: white;
-      border-radius: var(--radius-md);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 22px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .app-name {
-      font-size: 1.25rem;
+    .app-title {
+      font-size: 1.2rem;
       font-weight: 800;
-      letter-spacing: -0.5px;
     }
 
     .app-subtitle {
       font-size: 0.75rem;
       opacity: 0.9;
-      font-weight: 400;
     }
 
     .header-actions {
@@ -117,199 +65,99 @@
 
     .badge-role {
       background: rgba(255, 255, 255, 0.2);
-      backdrop-filter: blur(4px);
       padding: 4px 10px;
-      border-radius: 20px;
+      border-radius: 12px;
       font-size: 0.75rem;
       font-weight: 600;
-      border: 1px solid rgba(255, 255, 255, 0.3);
     }
 
     .btn-logout {
-      background: rgba(239, 68, 68, 0.2);
-      border: 1px solid rgba(239, 68, 68, 0.4);
+      background: #dc2626;
       color: white;
-      padding: 6px 12px;
-      border-radius: var(--radius-sm);
+      border: none;
+      padding: 5px 10px;
+      border-radius: 6px;
       font-size: 0.75rem;
       font-weight: 600;
       cursor: pointer;
     }
 
-    .card {
-      background: var(--surface);
-      border-radius: var(--radius-lg);
-      padding: 16px;
-      margin-bottom: 14px;
-      border: 1px solid var(--card-border);
-      box-shadow: var(--shadow-sm);
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 12px 14px 60px 14px;
     }
 
-    .card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 14px;
       margin-bottom: 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid #f1f5f9;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      border: 1px solid #e2e8f0;
     }
 
     .card-title {
-      font-size: 1.05rem;
+      font-size: 1rem;
       font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--text);
-    }
-
-    .card-title-badge {
-      font-size: 0.75rem;
-      font-weight: 500;
-      color: var(--text-muted);
-    }
-
-    /* Date Navigator Card */
-    .date-navigator {
-      background: linear-gradient(to left, #ecfdf5, #f0fdf4);
-      border: 2px solid #a7f3d0;
-      border-radius: var(--radius-lg);
-      padding: 14px;
-      margin-bottom: 14px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .date-nav-controls {
+      margin-bottom: 10px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      color: #1e293b;
+      border-bottom: 1px solid #f1f5f9;
+      padding-bottom: 6px;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
       gap: 8px;
       margin-bottom: 10px;
     }
 
-    .date-nav-btn {
-      background: white;
-      border: 1px solid #86efac;
-      color: var(--primary-dark);
-      font-size: 0.85rem;
-      font-weight: 700;
-      padding: 8px 12px;
-      border-radius: var(--radius-md);
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      transition: all 0.2s;
+    .stat-box {
+      background: #f8fafc;
+      padding: 10px;
+      border-radius: 8px;
+      border-right: 3px solid #15803d;
     }
 
-    .date-nav-btn:active {
-      background: #bbf7d0;
-      transform: scale(0.97);
+    .stat-box.warning {
+      border-right-color: #d97706;
     }
 
-    .date-display-box {
-      text-align: center;
-      flex-grow: 1;
-    }
-
-    .date-display-shamsi {
-      font-size: 1.15rem;
-      font-weight: 900;
-      color: var(--primary-dark);
-    }
-
-    .date-display-sub {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      margin-top: 2px;
-      font-weight: 600;
-    }
-
-    .date-dropdown-box {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      background: white;
-      padding: 8px 12px;
-      border-radius: var(--radius-md);
-      border: 1px solid #cbd5e1;
-    }
-
-    .date-dropdown-box select {
-      flex: 1;
-      border: none;
-      background: transparent;
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: var(--text);
-      outline: none;
-      cursor: pointer;
-    }
-
-    /* Grid KPI metrics */
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .stat-card {
-      background: var(--surface);
-      border-radius: var(--radius-md);
-      padding: 12px;
-      border: 1px solid var(--card-border);
-      border-right: 4px solid var(--primary);
-    }
-
-    .stat-card.warning {
-      border-right-color: var(--secondary);
-    }
-
-    .stat-card.danger {
-      border-right-color: var(--danger);
-      background: var(--danger-bg);
-    }
-
-    .stat-card.info {
-      border-right-color: var(--info);
+    .stat-box.info {
+      border-right-color: #0284c7;
     }
 
     .stat-label {
       font-size: 0.75rem;
-      color: var(--text-muted);
-      margin-bottom: 4px;
-      font-weight: 500;
+      color: #64748b;
     }
 
-    .stat-val {
-      font-size: 1.25rem;
+    .stat-value {
+      font-size: 1.15rem;
       font-weight: 800;
-      color: var(--text);
-    }
-
-    .stat-unit {
-      font-size: 0.75rem;
-      font-weight: 400;
-      color: var(--text-muted);
-      margin-right: 2px;
+      color: #0f172a;
+      margin-top: 2px;
     }
 
     .form-group {
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .form-group label {
       display: block;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 600;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
       color: #334155;
     }
 
     .form-row {
       display: flex;
-      gap: 10px;
+      gap: 8px;
     }
 
     .form-row .form-group {
@@ -318,158 +166,166 @@
 
     .input-field {
       width: 100%;
-      padding: 10px 12px;
-      border: 1.5px solid #cbd5e1;
-      border-radius: var(--radius-md);
-      font-size: 0.95rem;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.9rem;
       outline: none;
-      transition: border-color 0.2s, box-shadow 0.2s;
-      background: #ffffff;
-      color: var(--text);
     }
 
     .input-field:focus {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15);
-    }
-
-    .calc-preview {
-      background: #f8fafc;
-      border: 1px dashed #cbd5e1;
-      border-radius: var(--radius-md);
-      padding: 10px;
-      font-size: 0.85rem;
-      margin-top: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .calc-row {
-      display: flex;
-      justify-content: space-between;
-      color: #475569;
-    }
-
-    .calc-row.total {
-      font-weight: 800;
-      color: var(--primary-dark);
-      border-top: 1px solid #e2e8f0;
-      padding-top: 4px;
-      margin-top: 2px;
-      font-size: 0.95rem;
+      border-color: #15803d;
     }
 
     .btn {
       width: 100%;
-      padding: 12px;
-      border-radius: var(--radius-md);
+      padding: 10px;
+      border-radius: 8px;
       border: none;
-      font-size: 0.95rem;
+      font-size: 0.9rem;
       font-weight: 700;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      transition: all 0.2s;
     }
 
     .btn-primary {
-      background: var(--primary);
+      background: #15803d;
       color: white;
-    }
-
-    .btn-primary:active {
-      background: var(--primary-dark);
     }
 
     .btn-secondary {
-      background: var(--secondary);
+      background: #d97706;
       color: white;
     }
 
-    .btn-secondary:active {
-      background: #b45309;
-    }
-
     .btn-info {
-      background: var(--info);
+      background: #0284c7;
       color: white;
     }
 
     .btn-outline {
       background: white;
-      border: 1.5px solid #cbd5e1;
-      color: var(--text);
-    }
-
-    /* List items for daily breakdown */
-    .village-item {
-      background: #ffffff;
-      border: 1px solid var(--card-border);
-      border-radius: var(--radius-md);
-      padding: 12px;
-      margin-bottom: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .village-item-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .village-title {
-      font-weight: 800;
-      font-size: 1rem;
-      color: var(--text);
-    }
-
-    .village-badges {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .badge-chip {
-      background: #f1f5f9;
-      padding: 4px 8px;
-      border-radius: 6px;
-      font-size: 0.78rem;
-      font-weight: 600;
+      border: 1px solid #cbd5e1;
       color: #334155;
     }
 
-    .badge-chip.price {
-      background: #dcfce7;
+    .calc-preview {
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .calc-preview-row {
+      display: flex;
+      justify-content: space-between;
+      color: #475569;
+    }
+
+    .calc-preview-row.total {
+      font-weight: 800;
       color: #15803d;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 4px;
+    }
+
+    /* Date Selector Toolbar */
+    .date-filter-bar {
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .date-step-btn {
+      background: white;
+      border: 1px solid #86efac;
+      color: #166534;
+      font-size: 0.8rem;
       font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
     }
 
-    .badge-chip.nylon {
-      background: #fef3c7;
-      color: #92400e;
+    .date-title-center {
+      text-align: center;
+      flex: 1;
     }
 
-    .village-actions {
+    .date-title-shamsi {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #166534;
+    }
+
+    .history-select-bar {
+      margin-bottom: 10px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .history-select-bar select {
+      flex: 1;
+      padding: 7px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      font-size: 0.82rem;
+      background: white;
+      font-weight: 600;
+    }
+
+    /* Village entries list */
+    .village-entry {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 6px;
+    }
+
+    .village-entry-head {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 0.9rem;
+      margin-bottom: 4px;
+    }
+
+    .village-entry-details {
+      font-size: 0.8rem;
+      color: #475569;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .village-entry-actions {
       display: flex;
       justify-content: flex-end;
-      gap: 8px;
+      gap: 6px;
       margin-top: 6px;
-      padding-top: 6px;
-      border-top: 1px solid #f8fafc;
+      padding-top: 4px;
+      border-top: 1px solid #f1f5f9;
     }
 
-    .btn-action-small {
-      padding: 4px 10px;
-      border-radius: 6px;
+    .btn-sm {
+      padding: 3px 8px;
       font-size: 0.75rem;
-      font-weight: 600;
+      border-radius: 4px;
       border: none;
       cursor: pointer;
+      font-weight: 600;
     }
 
     .btn-edit {
@@ -477,221 +333,132 @@
       color: #0369a1;
     }
 
-    .btn-delete {
+    .btn-del {
       background: #fee2e2;
       color: #b91c1c;
     }
 
-    /* Auth Screens */
-    .auth-container {
-      max-width: 420px;
-      margin: 30px auto;
-      padding: 24px;
+    /* Auth */
+    .auth-box {
+      max-width: 400px;
+      margin: 20px auto;
       background: white;
-      border-radius: var(--radius-lg);
-      box-shadow: var(--shadow-lg);
-      border: 1px solid var(--card-border);
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
     }
 
     .auth-tabs {
       display: flex;
       border-bottom: 2px solid #e2e8f0;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
 
     .auth-tab {
       flex: 1;
       text-align: center;
-      padding: 10px;
+      padding: 8px;
       font-weight: 700;
-      font-size: 0.95rem;
-      color: var(--text-muted);
       cursor: pointer;
+      color: #64748b;
       border-bottom: 2px solid transparent;
       margin-bottom: -2px;
     }
 
     .auth-tab.active {
-      color: var(--primary);
-      border-bottom-color: var(--primary);
+      color: #15803d;
+      border-bottom-color: #15803d;
     }
 
-    .sync-status {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.75rem;
-      color: #166534;
-      background: #dcfce7;
-      padding: 4px 8px;
-      border-radius: 20px;
-      font-weight: 600;
-    }
-
-    .sync-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #22c55e;
-    }
-
-    .sync-dot.offline {
-      background: #eab308;
-    }
-
-    /* Custom Confirm Modal */
-    .modal-overlay {
+    /* Delete modal */
+    .modal-backdrop {
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(15, 23, 42, 0.6);
-      backdrop-filter: blur(4px);
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 20px;
-      z-index: 999;
+      z-index: 100;
     }
 
-    .modal-overlay.active {
+    .modal-backdrop.show {
       display: flex;
     }
 
-    .modal-card {
+    .modal-content {
       background: white;
       width: 100%;
-      max-width: 380px;
-      border-radius: var(--radius-lg);
-      padding: 20px;
-      box-shadow: var(--shadow-lg);
+      max-width: 360px;
+      border-radius: 10px;
+      padding: 16px;
       text-align: center;
-    }
-
-    .modal-icon {
-      font-size: 36px;
-      color: var(--danger);
-      margin-bottom: 10px;
-    }
-
-    .modal-title {
-      font-size: 1.1rem;
-      font-weight: 800;
-      margin-bottom: 8px;
-      color: var(--text);
-    }
-
-    .modal-body {
-      font-size: 0.88rem;
-      color: var(--text-muted);
-      margin-bottom: 20px;
-      line-height: 1.5;
-    }
-
-    .modal-actions {
-      display: flex;
-      gap: 10px;
-    }
-
-    .modal-actions .btn {
-      flex: 1;
-    }
-
-    .empty-state {
-      text-align: center;
-      padding: 24px;
-      color: var(--text-muted);
-      font-size: 0.9rem;
-      border: 1px dashed #cbd5e1;
-      border-radius: var(--radius-md);
-      background: #f8fafc;
     }
   </style>
 
   <script>
-    function switchAuthTab(tabName) {
-      const loginTab = document.getElementById('tabLoginBtn');
-      const registerTab = document.getElementById('tabRegisterBtn');
-      const loginForm = document.getElementById('loginForm');
-      const registerForm = document.getElementById('registerForm');
-      
-      if (!loginTab || !registerTab || !loginForm || !registerForm) return;
-
-      if (tabName === 'login') {
-        loginTab.classList.add('active');
-        registerTab.classList.remove('active');
-        loginForm.style.display = 'block';
-        registerForm.style.display = 'none';
-      } else {
-        registerTab.classList.add('active');
-        loginTab.classList.remove('active');
-        loginForm.style.display = 'none';
-        registerForm.style.display = 'block';
-      }
+    function switchAuthTab(tab) {
+      document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+      document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
+      document.getElementById('formLogin').style.display = tab === 'login' ? 'block' : 'none';
+      document.getElementById('formRegister').style.display = tab === 'register' ? 'block' : 'none';
     }
   </script>
 </head>
 <body>
 
-  <!-- App Header -->
+  <!-- Header -->
   <header>
     <div class="header-content">
-      <div class="app-title-group">
-        <div class="app-logo">🌾</div>
-        <div>
-          <div class="app-name">نان‌یار</div>
-          <div class="app-subtitle" id="bakeryNameHeader">مدیریت نانوایی و توزیع روستاها</div>
-        </div>
+      <div>
+        <div class="app-title">🌾 نان‌یار</div>
+        <div class="app-subtitle" id="bakeryNameHeader">مدیریت نانوایی و توزیع روستاها</div>
       </div>
-      <div class="header-actions" id="userHeaderActions" style="display: none;">
-        <span class="badge-role" id="userRoleBadge">مالک نانوایی</span>
+      <div class="header-actions" id="headerActions" style="display:none;">
+        <span class="badge-role" id="userBadge">مالک</span>
         <button class="btn-logout" onclick="logoutUser()">خروج</button>
       </div>
     </div>
   </header>
 
-  <!-- Main Container -->
   <main class="container">
 
     <!-- Auth View -->
-    <div id="authScreen" class="auth-container">
-      <div style="text-align: center; margin-bottom: 16px;">
-        <div style="font-size: 40px; margin-bottom: 6px;">🌾</div>
-        <h2 style="font-weight: 800; font-size: 1.3rem;">سامانه نان‌یار</h2>
-        <p style="font-size: 0.8rem; color: var(--text-muted);">ورود مالک و شاگرد نانوایی</p>
+    <div id="authScreen" class="auth-box">
+      <div style="text-align: center; margin-bottom: 12px;">
+        <h2 style="font-size: 1.2rem; font-weight: 800;">ورود به سامانه نان‌یار</h2>
       </div>
 
       <div class="auth-tabs">
-        <div id="tabLoginBtn" class="auth-tab active" onclick="switchAuthTab('login')">ورود به حساب</div>
-        <div id="tabRegisterBtn" class="auth-tab" onclick="switchAuthTab('register')">ثبت نانوایی جدید</div>
+        <div id="tabLogin" class="auth-tab active" onclick="switchAuthTab('login')">ورود به حساب</div>
+        <div id="tabRegister" class="auth-tab" onclick="switchAuthTab('register')">ثبت نانوایی جدید</div>
       </div>
 
-      <!-- Login Form -->
-      <form id="loginForm" onsubmit="handleLogin(event)">
+      <!-- Login -->
+      <form id="formLogin" onsubmit="handleLogin(event)">
         <div class="form-group">
           <label>پست الکترونیک (ایمیل)</label>
           <input type="email" id="loginEmail" class="input-field" placeholder="example@gmail.com" required dir="ltr">
         </div>
         <div class="form-group">
           <label>رمز عبور</label>
-          <input type="password" id="loginPassword" class="input-field" placeholder="رمز عبور خود را وارد کنید" required dir="ltr">
+          <input type="password" id="loginPassword" class="input-field" placeholder="رمز عبور" required dir="ltr">
         </div>
-        <button type="submit" class="btn btn-primary" id="loginSubmitBtn">ورود به سامانه</button>
+        <button type="submit" class="btn btn-primary" id="loginSubmitBtn">ورود</button>
       </form>
 
-      <!-- Register Form -->
-      <form id="registerForm" onsubmit="handleRegister(event)" style="display: none;">
+      <!-- Register -->
+      <form id="formRegister" onsubmit="handleRegister(event)" style="display: none;">
         <div class="form-group">
           <label>نام نانوایی</label>
-          <input type="text" id="regBakeryName" class="input-field" placeholder="مثال: نانوایی برکت روستای مرکزی" required>
+          <input type="text" id="regBakeryName" class="input-field" placeholder="مثال: نانوایی برکت" required>
         </div>
         <div class="form-group">
           <label>قیمت مصوب هر عدد نان (تومان)</label>
           <input type="number" id="regBreadPrice" class="input-field" placeholder="مثال: ۳۰۰۰" required>
         </div>
         <div class="form-group">
-          <label>موجودی اولیه آرد در انبار (تعداد گونی)</label>
+          <label>موجودی اولیه آرد در انبار (گونی)</label>
           <input type="number" step="0.1" id="regInitialFlour" class="input-field" placeholder="مثال: ۵۰" required>
         </div>
         <div class="form-group">
@@ -702,229 +469,177 @@
           <label>تعیین رمز عبور</label>
           <input type="password" id="regPassword" class="input-field" placeholder="حداقل ۶ کاراکتر" minlength="6" required dir="ltr">
         </div>
-        <button type="submit" class="btn btn-primary" id="regSubmitBtn">ایجاد حساب و شروع</button>
+        <button type="submit" class="btn btn-primary" id="regSubmitBtn">ثبت نانوایی و ورود</button>
       </form>
     </div>
 
-    <!-- Main Dashboard View (Visible when logged in) -->
+    <!-- Dashboard View -->
     <div id="dashboardScreen" style="display: none;">
 
-      <!-- Inventory & Overall Status Summary -->
-      <div class="card" style="border-right: 4px solid var(--secondary);">
-        <div class="card-header">
-          <div class="card-title">
-            <span>📦</span> موجودی انبار آرد
-          </div>
-          <div class="sync-status" id="syncIndicator">
-            <span class="sync-dot" id="syncDot"></span>
-            <span id="syncText">همگام با سرور ابری</span>
-          </div>
+      <!-- Inventory Card -->
+      <div class="card">
+        <div class="card-title">
+          <span>📦 وضعیت موجودی آرد انبار</span>
+          <span id="flourAlert" style="display:none; color:#dc2626; font-size:0.75rem;">⚠️ موجودی کم است!</span>
         </div>
-
-        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline;">
+          <span style="font-size: 0.85rem; color: #475569;">موجودی فعلی:</span>
           <div>
-            <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">موجودی فعلی آرد:</span>
-            <span style="font-size: 1.6rem; font-weight: 900; color: var(--secondary-dark); margin-right: 6px;" id="statRemainingFlour">۰</span>
-            <span style="font-size: 0.85rem; font-weight: 600;">گونی</span>
-          </div>
-          <div id="flourAlertBadge" style="display:none; background:#fee2e2; color:#b91c1c; font-size:0.75rem; font-weight:700; padding:4px 8px; border-radius:6px;">
-            ⚠️ موجودی رو به اتمام!
+            <span style="font-size: 1.5rem; font-weight: 800; color: #15803d;" id="statRemainingFlour">۰</span>
+            <span style="font-size: 0.8rem;">گونی</span>
           </div>
         </div>
       </div>
 
-      <!-- Shamsi Date Navigator & Daily Report Card -->
-      <div class="date-navigator">
-        <div class="date-nav-controls">
-          <button class="date-nav-btn" onclick="stepDate(-1)" title="مشاهده روز قبل">◀ روز قبل</button>
-          
-          <div class="date-display-box">
-            <div class="date-display-shamsi" id="currentShamsiTitle">امروز</div>
-            <div class="date-display-sub" id="currentShamsiSubtitle">در حال بارگذاری تقویم شمسی...</div>
-          </div>
-
-          <button class="date-nav-btn" onclick="stepDate(1)" title="مشاهده روز بعد">روز بعد ▶</button>
+      <!-- Bake & Receive Flour (Owner Only) -->
+      <div class="card owner-feature">
+        <div class="card-title">
+          <span>⚙️ عملیات پخت و ورود آرد</span>
         </div>
+        <div class="form-row">
+          <form onsubmit="handleBakeFlour(event)" style="flex:1;">
+            <div class="form-group">
+              <label>پخت آرد (گونی)</label>
+              <input type="number" step="0.1" id="bakeFlourInput" class="input-field" placeholder="مثال: ۴.۵" required>
+            </div>
+            <button type="submit" class="btn btn-secondary">ثبت پخت</button>
+          </form>
 
-        <!-- Jump to recorded history dates dropdown -->
-        <div class="date-dropdown-box">
-          <span style="font-size: 0.82rem; font-weight: 700; color: #475569; white-space: nowrap;">📅 انتخاب از روزهای ثبت‌شده:</span>
-          <select id="historyShamsiSelect" onchange="onHistoryDateSelect(this.value)">
-            <option value="">در حال یافتن تاریخ‌ها...</option>
-          </select>
-          <button class="date-nav-btn" style="padding: 4px 8px; font-size: 0.78rem;" onclick="jumpToToday()">امروز</button>
-        </div>
-      </div>
-
-      <!-- Specific Selected Day KPI Stats Grid -->
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">پخت آرد در این روز</div>
-          <div class="stat-val" id="dayFlourBaked">۰ <span class="stat-unit">گونی</span></div>
-        </div>
-
-        <div class="stat-card info">
-          <div class="stat-label">نان توزیع شده این روز</div>
-          <div class="stat-val" id="dayBreadTotal">۰ <span class="stat-unit">عدد</span></div>
-        </div>
-
-        <div class="stat-card warning">
-          <div class="stat-label">کیسه نایلون (۵,۰۰۰ تومانی)</div>
-          <div class="stat-val" id="dayBagsTotal">۰ <span class="stat-unit">عدد</span></div>
-        </div>
-
-        <div class="stat-card">
-          <div class="stat-label">راندمان نان به ازای گونی</div>
-          <div class="stat-val" id="dayYieldRate">۰ <span class="stat-unit">نان/گونی</span></div>
+          <form onsubmit="handleReceiveFlour(event)" style="flex:1;">
+            <div class="form-group">
+              <label>ورود آرد (گونی)</label>
+              <input type="number" step="0.1" id="receiveFlourInput" class="input-field" placeholder="مثال: ۴۰" required>
+            </div>
+            <button type="submit" class="btn btn-info">ثبت ورود</button>
+          </form>
         </div>
       </div>
 
-      <!-- Daily Revenue Badge Card -->
-      <div class="card" style="background: linear-gradient(135deg, #065f46, #047857); color: white;">
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-          <div>
-            <div style="font-size: 0.8rem; opacity: 0.9;">مجموع کل واریزی و فروش این روز (نان + نایلون)</div>
-            <div style="font-size: 1.5rem; font-weight: 900; margin-top: 4px;" id="dayTotalRevenue">۰ تومان</div>
-          </div>
-          <button class="btn" style="background: rgba(255,255,255,0.2); width: auto; padding: 8px 12px; font-size: 0.8rem;" onclick="shareDailyReportToSocial()">
-            📤 اشتراک گزارش
-          </button>
-        </div>
-      </div>
-
-      <!-- Owner Action: Record Village Sale (Visible only for Owner) -->
-      <div class="card owner-only-feature" id="recordSaleCard">
-        <div class="card-header">
-          <div class="card-title">
-            <span>🚚</span> ثبت تحویل نان و واریزی روستا
-          </div>
-          <div class="card-title-badge">برای تاریخ انتخابی بالا</div>
+      <!-- Record Village Sale (Owner Only) -->
+      <div class="card owner-feature">
+        <div class="card-title">
+          <span>🚚 ثبت توزیع نان به روستاها</span>
         </div>
 
-        <form id="recordSaleForm" onsubmit="handleRecordSale(event)">
+        <form id="saleForm" onsubmit="handleRecordSale(event)">
           <div class="form-group">
-            <label>نام روستا / مقصد</label>
+            <label>نام روستا</label>
             <input type="text" id="villageNameInput" class="input-field" placeholder="مثال: روستای علی‌آباد" required>
           </div>
 
           <div class="form-row">
             <div class="form-group">
-              <label>تعداد نان تحویلی</label>
-              <input type="number" id="breadCountInput" class="input-field" placeholder="مثال: ۳۰۰" oninput="calculateSalePreview()" required>
+              <label>تعداد نان</label>
+              <input type="number" id="breadCountInput" class="input-field" placeholder="مثال: ۲۰۰" oninput="calcSalePreview()" required>
             </div>
             <div class="form-group">
-              <label>تعداد کیسه نایلون (۵,۰۰۰ ت)</label>
-              <input type="number" id="bagCountInput" class="input-field" placeholder="۰" value="0" oninput="calculateSalePreview()" required>
+              <label>تعداد نایلون (۵,۰۰۰ ت)</label>
+              <input type="number" id="bagCountInput" class="input-field" placeholder="۰" value="0" oninput="calcSalePreview()" required>
             </div>
           </div>
 
-          <!-- Live Automatic Calculation Box -->
           <div class="calc-preview">
-            <div class="calc-row">
-              <span>قیمت واحد نان (مصوب):</span>
-              <span id="previewBreadUnitPrice">۰ تومان</span>
-            </div>
-            <div class="calc-row">
+            <div class="calc-preview-row">
               <span>مبلغ نان:</span>
-              <span id="previewBreadMoney">۰ تومان</span>
+              <span id="prevBreadMoney">۰ تومان</span>
             </div>
-            <div class="calc-row">
-              <span>مبلغ نایلون (هر کیسه ۵,۰۰۰ ت):</span>
-              <span id="previewBagMoney">۰ تومان</span>
+            <div class="calc-preview-row">
+              <span>مبلغ نایلون:</span>
+              <span id="prevBagMoney">۰ تومان</span>
             </div>
-            <div class="calc-row total">
-              <span>مبلغ کل کارتخوان / واریزی:</span>
-              <span id="previewTotalMoney">۰ تومان</span>
+            <div class="calc-preview-row total">
+              <span>مجموع واریزی:</span>
+              <span id="prevTotalMoney">۰ تومان</span>
             </div>
           </div>
 
-          <div style="margin-top: 12px;">
-            <button type="submit" class="btn btn-primary" id="btnSubmitSale">ثبت تحویل این روستا</button>
-          </div>
+          <button type="submit" class="btn btn-primary" style="margin-top: 10px;" id="btnSubmitSale">ثبت اطلاعات روستا</button>
         </form>
       </div>
 
-      <!-- Detailed Breakdown Table for the Selected Day -->
+      <!-- Daily Report & Shamsi Date Breakdown Card -->
       <div class="card">
-        <div class="card-header">
-          <div class="card-title">
-            <span>📋</span> لیست کارکرد روستاها در تاریخ انتخابی
-          </div>
-          <span class="card-title-badge" id="dailyVillageCountBadge">۰ روستا</span>
+        <div class="card-title">
+          <span>📊 گزارش کارکرد به تفکیک تاریخ</span>
+          <button class="btn-sm" style="background:#15803d; color:white;" onclick="shareDailyReport()">📤 ارسال گزارش</button>
         </div>
 
-        <div id="dailyVillageRecordsContainer">
-          <div class="empty-state">هیچ تحویلی در این تاریخ ثبت نشده است.</div>
+        <!-- Pure Shamsi Date Navigator Bar -->
+        <div class="date-filter-bar">
+          <button class="date-step-btn" onclick="stepDate(-1)">◀ روز قبل</button>
+          <div class="date-title-center">
+            <div class="date-title-shamsi" id="lblShamsiDate">امروز</div>
+          </div>
+          <button class="date-step-btn" onclick="stepDate(1)">روز بعد ▶</button>
+        </div>
+
+        <!-- Jump to past recorded dates -->
+        <div class="history-select-bar">
+          <span style="font-size: 0.78rem; font-weight: 600; color:#475569;">انتخاب تاریخ:</span>
+          <select id="historySelect" onchange="onHistorySelect(this.value)">
+            <option value="">در حال بارگذاری...</option>
+          </select>
+          <button class="date-step-btn" onclick="jumpToToday()">امروز</button>
+        </div>
+
+        <!-- Stats for selected date -->
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-label">پخت آرد این روز</div>
+            <div class="stat-value" id="dayFlour">۰ <span style="font-size:0.7rem;">گونی</span></div>
+          </div>
+          <div class="stat-box info">
+            <div class="stat-label">کل نان توزیعی</div>
+            <div class="stat-value" id="dayBread">۰ <span style="font-size:0.7rem;">عدد</span></div>
+          </div>
+          <div class="stat-box warning">
+            <div class="stat-label">نایلون مصرفی</div>
+            <div class="stat-value" id="dayBags">۰ <span style="font-size:0.7rem;">عدد</span></div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">مجموع واریزی روز</div>
+            <div class="stat-value" id="dayRevenue">۰ <span style="font-size:0.7rem;">تومان</span></div>
+          </div>
+        </div>
+
+        <!-- List of villages for this date -->
+        <div style="font-size: 0.85rem; font-weight: 700; margin: 10px 0 6px 0; color: #334155;">روستاهای ثبت شده در این تاریخ:</div>
+        <div id="villageRecordsList">
+          <div style="text-align:center; padding: 12px; color:#94a3b8; font-size:0.85rem;">موردی ثبت نشده است.</div>
         </div>
       </div>
 
-      <!-- Owner Actions: Flour Management (Bake & Receive) -->
-      <div class="card owner-only-feature">
-        <div class="card-header">
-          <div class="card-title">
-            <span>⚙️</span> عملیات انبار و پخت آرد
-          </div>
+      <!-- Worker Access (Owner Only) -->
+      <div class="card owner-feature">
+        <div class="card-title">
+          <span>👥 دسترسی شاگرد (مشاهده کارکرد)</span>
         </div>
-
-        <div class="form-row">
-          <!-- Bake Flour -->
-          <form onsubmit="handleBakeFlour(event)" style="flex:1;">
-            <div class="form-group">
-              <label>پخت آرد در تاریخ جاری (گونی)</label>
-              <input type="number" step="0.1" id="bakeFlourInput" class="input-field" placeholder="مثال: ۴.۵" required>
-            </div>
-            <button type="submit" class="btn btn-secondary" style="font-size: 0.85rem; padding: 10px;">ثبت پخت امروز</button>
-          </form>
-
-          <!-- Receive Flour -->
-          <form onsubmit="handleReceiveFlour(event)" style="flex:1;">
-            <div class="form-group">
-              <label>ورود آرد جدید به انبار (گونی)</label>
-              <input type="number" step="0.1" id="receiveFlourInput" class="input-field" placeholder="مثال: ۴۰" required>
-            </div>
-            <button type="submit" class="btn btn-info" style="font-size: 0.85rem; padding: 10px;">ثبت ورود به انبار</button>
-          </form>
-        </div>
-      </div>
-
-      <!-- Owner Action: Assistant / Worker Management -->
-      <div class="card owner-only-feature">
-        <div class="card-header">
-          <div class="card-title">
-            <span>👥</span> دسترسی شاگرد (فقط مشاهده کارکرد)
-          </div>
-        </div>
-        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">
-          می‌توانید برای شاگرد یا همکار خود حساب کاربری ایجاد کنید تا روی گوشی خودش آمار و کارکرد را فقط مشاهده کند.
-        </p>
-
-        <form id="createWorkerForm" onsubmit="handleCreateWorker(event)">
+        <form onsubmit="handleCreateWorker(event)">
           <div class="form-row">
             <div class="form-group">
               <label>ایمیل شاگرد</label>
               <input type="email" id="workerEmailInput" class="input-field" placeholder="shagerd@gmail.com" required dir="ltr">
             </div>
             <div class="form-group">
-              <label>رمز عبور شاگرد</label>
+              <label>رمز عبور</label>
               <input type="password" id="workerPasswordInput" class="input-field" placeholder="حداقل ۶ کاراکتر" minlength="6" required dir="ltr">
             </div>
           </div>
-          <button type="submit" class="btn btn-outline" id="btnCreateWorker">ایجاد حساب برای شاگرد</button>
+          <button type="submit" class="btn btn-outline" id="btnCreateWorker">ایجاد حساب شاگرد</button>
         </form>
       </div>
 
     </div>
   </main>
 
-  <!-- In-App Custom Delete Modal -->
-  <div class="modal-overlay" id="deleteModalOverlay">
-    <div class="modal-card">
-      <div class="modal-icon">🗑️</div>
-      <div class="modal-title">تایید حذف رکورد</div>
-      <div class="modal-body" id="deleteModalBody">آیا از حذف این اطلاعات اطمینان دارید؟</div>
-      <div class="modal-actions">
-        <button class="btn btn-outline" onclick="closeDeleteModal()">انصراف</button>
-        <button class="btn" style="background: var(--danger); color: white;" onclick="confirmDeleteRecord()">بله، حذف کن</button>
+  <!-- In-App Delete Confirmation Modal -->
+  <div class="modal-backdrop" id="deleteModal">
+    <div class="modal-content">
+      <div style="font-size: 1rem; font-weight: 800; margin-bottom: 8px;">تایید حذف رکورد</div>
+      <div id="deleteModalMsg" style="font-size: 0.85rem; color: #64748b; margin-bottom: 14px;">آیا مطمئن هستید؟</div>
+      <div style="display: flex; gap: 8px;">
+        <button class="btn btn-outline" style="flex:1;" onclick="closeDeleteModal()">انصراف</button>
+        <button class="btn" style="flex:1; background:#dc2626; color:white;" onclick="confirmDeleteRecord()">حذف</button>
       </div>
     </div>
   </div>
