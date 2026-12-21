@@ -2,80 +2,667 @@
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0a5c4f">
-  <title>نان‌یار - مدیریت نانوایی</title>
-  <link rel="stylesheet" href="./style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#064e3b">
+  <title>نان‌یار - دستیار هوشمند نانوایی</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --primary: #064e3b;
+      --primary-light: #059669;
+      --accent: #f59e0b;
+      --bg: #f0fdf4;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 22px;
+      --shadow: 0 10px 25px -5px rgba(6, 78, 59, 0.08), 0 8px 10px -6px rgba(6, 78, 59, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Vazirmatn', Tahoma, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: #f8fafc;
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    /* کانتینر اصلی برنامه */
+    main, .auth-container {
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* --- صفحه ورود و ثبت نام لوکس --- */
+    .auth-wrapper {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(180deg, #ecfdf5 0%, #f8fafc 100%);
+    }
+
+    .auth-card {
+      background: var(--surface);
+      width: 100%;
+      max-width: 440px;
+      border-radius: 28px;
+      padding: 32px 24px;
+      box-shadow: 0 20px 40px -10px rgba(6, 78, 59, 0.12);
+      border: 1px solid #d1fae5;
+      text-align: center;
+    }
+
+    .auth-logo {
+      font-size: 56px;
+      line-height: 1;
+      margin-bottom: 12px;
+      display: inline-block;
+      filter: drop-shadow(0 4px 10px rgba(245, 158, 11, 0.3));
+    }
+
+    .auth-card h2 {
+      font-size: 26px;
+      font-weight: 900;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+
+    .auth-card p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+
+    .segmented-tabs {
+      display: flex;
+      background: #f1f5f9;
+      padding: 5px;
+      border-radius: 16px;
+      margin-bottom: 24px;
+      gap: 6px;
+    }
+
+    .segmented-tabs button {
+      flex: 1;
+      padding: 11px;
+      border: none;
+      background: transparent;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .segmented-tabs button.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    }
+
+    .input-group {
+      text-align: right;
+      margin-bottom: 14px;
+    }
+
+    .input-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="password"],
+    input[type="number"],
+    input[type="date"] {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      background: #f8fafc;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    input:focus {
+      border-color: var(--primary-light);
+      background: #ffffff;
+      box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.12);
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 14px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      color: white;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 10px 20px -5px rgba(5, 150, 105, 0.35);
+      transition: transform 0.15s ease;
+      margin-top: 8px;
+    }
+
+    .btn-submit:active {
+      transform: scale(0.98);
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .auth-msg {
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 14px;
+      min-height: 18px;
+    }
+
+    /* --- هدر برنامه --- */
+    header {
+      background: linear-gradient(135deg, #064e3b 0%, #047857 100%);
+      color: white;
+      padding: 24px 20px 28px;
+      border-radius: 0 0 32px 32px;
+      box-shadow: 0 15px 30px rgba(6, 78, 59, 0.2);
+      margin: -16px -16px 20px -16px;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .header-top h1 {
+      font-size: 22px;
+      font-weight: 900;
+    }
+
+    .btn-logout {
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: white;
+      padding: 6px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .header-badges {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      background: rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    /* انتخاب تاریخ */
+    .date-card {
+      background: var(--surface);
+      border-radius: 18px;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    .date-card span {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .date-card input {
+      width: auto;
+      padding: 6px 12px;
+      margin: 0;
+    }
+
+    /* کارت بزرگ درآمد روز */
+    .income-card {
+      background: linear-gradient(135deg, #065f46 0%, #047857 100%);
+      color: white;
+      border-radius: var(--radius);
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 16px 32px rgba(4, 120, 87, 0.25);
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+
+    .income-card span {
+      font-size: 13px;
+      font-weight: 600;
+      color: #a7f3d0;
+    }
+
+    .income-card h2 {
+      font-size: 38px;
+      font-weight: 900;
+      color: #fde68a;
+      margin: 4px 0;
+      letter-spacing: -1px;
+    }
+
+    .income-sub {
+      display: flex;
+      justify-content: space-around;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .income-sub div p {
+      font-size: 12px;
+      color: #d1fae5;
+    }
+
+    .income-sub div strong {
+      font-size: 16px;
+      color: #ffffff;
+    }
+
+    /* شبکه ۴گانه آمار */
+    .grid-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stat-box {
+      background: var(--surface);
+      border-radius: 18px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    .stat-box .icon {
+      font-size: 24px;
+      margin-bottom: 6px;
+    }
+
+    .stat-box p {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .stat-box strong {
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--text);
+      display: block;
+      margin-top: 2px;
+    }
+
+    .stat-box small {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .stat-warning {
+      background: #fef2f2 !important;
+      border-color: #fecaca !important;
+    }
+
+    .stat-warning strong {
+      color: #dc2626 !important;
+    }
+
+    /* دکمه‌های عملیات سریع */
+    .section-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+      margin: 20px 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .actions-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .action-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 16px 8px;
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .action-btn span {
+      font-size: 26px;
+    }
+
+    .action-btn:active {
+      background: #ecfdf5;
+      transform: scale(0.96);
+    }
+
+    .btn-worker {
+      background: #fffbeb;
+      border: 1.5px dashed #f59e0b;
+      color: #b45309;
+      padding: 14px;
+      border-radius: 16px;
+      width: 100%;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-bottom: 16px;
+    }
+
+    .btn-share {
+      background: #10b981;
+      color: white;
+      border: none;
+      padding: 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      font-weight: 800;
+      width: 100%;
+      cursor: pointer;
+      box-shadow: 0 8px 16px rgba(16, 185, 129, 0.25);
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    /* کارت‌های روستا */
+    .village-item {
+      background: var(--surface);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    .village-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .village-top h4 {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .village-badge {
+      background: #ecfdf5;
+      color: var(--primary-light);
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .village-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #f8fafc;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    .village-sum {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--primary);
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+    }
+
+    /* رکوردهای روز */
+    .record-card {
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 8px;
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .record-card strong {
+      font-size: 13px;
+      display: block;
+    }
+
+    .record-card small {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .record-actions button {
+      background: none;
+      border: none;
+      font-size: 18px;
+      padding: 4px 6px;
+      cursor: pointer;
+    }
+
+    /* دیالوگ‌ها */
+    dialog {
+      border: none;
+      border-radius: 24px;
+      width: min(92%, 440px);
+      padding: 24px;
+      margin: auto;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+      background: var(--surface);
+    }
+
+    dialog::backdrop {
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(4px);
+    }
+
+    .calc-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 14px;
+      padding: 12px;
+      margin: 10px 0 16px;
+      font-size: 13px;
+    }
+
+    .calc-box h3 {
+      font-size: 16px;
+      color: var(--primary);
+      margin-top: 4px;
+    }
+
+    .btn-cancel {
+      width: 100%;
+      padding: 12px;
+      border-radius: 14px;
+      border: none;
+      background: #f1f5f9;
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: white;
+      padding: 12px 24px;
+      border-radius: 30px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 9999;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+    }
+  </style>
 </head>
 <body>
 
-  <!-- صفحه لاگین و ثبت نام مالک -->
-  <section id="login" class="login-box">
-    <div class="logo">🥖</div>
-    <h2 style="font-weight:800; color:var(--primary);">نان‌یار</h2>
-    <p style="color:var(--text-muted); font-size:13px;">دستیار هوشمند حسابداری نانوایی</p>
+  <!-- صفحه ورود و ثبت‌نام نانوایی -->
+  <div id="login" class="auth-wrapper">
+    <div class="auth-card">
+      <div class="auth-logo">🥖</div>
+      <h2>نان‌یار</h2>
+      <p>دستیار هوشمند مدیریت و حسابداری نانوایی</p>
 
-    <div class="auth-tabs">
-      <button type="button" id="tabLogin" class="active">ورود به حساب</button>
-      <button type="button" id="tabSignup">ثبت‌نام نانوایی جدید</button>
+      <div class="segmented-tabs">
+        <button type="button" id="tabLogin" class="active">ورود به حساب</button>
+        <button type="button" id="tabSignup">ثبت نانوایی جدید</button>
+      </div>
+
+      <!-- فرم ورود -->
+      <form id="loginForm">
+        <div class="input-group">
+          <label for="email">ایمیل</label>
+          <input id="email" type="email" placeholder="example@gmail.com" required>
+        </div>
+
+        <div class="input-group">
+          <label for="password">رمز عبور</label>
+          <input id="password" type="password" placeholder="••••••••" required>
+        </div>
+
+        <button type="submit" class="btn-submit" id="btnLoginSubmit">ورود به برنامه</button>
+      </form>
+
+      <!-- فرم ثبت نام نانوایی جدید -->
+      <form id="signupForm" hidden>
+        <div class="input-group">
+          <label for="bakeryName">نام نانوایی</label>
+          <input id="bakeryName" type="text" placeholder="مثلاً: نانوایی برکت" required>
+        </div>
+
+        <div class="input-group">
+          <label for="signupEmail">ایمیل مالک</label>
+          <input id="signupEmail" type="email" placeholder="example@gmail.com" required>
+        </div>
+
+        <div class="input-group">
+          <label for="signupPassword">رمز عبور مالک (حداقل ۶ رقم)</label>
+          <input id="signupPassword" type="password" placeholder="حداقل ۶ کاراکتر" required>
+        </div>
+
+        <button type="submit" class="btn-submit" id="btnSignupSubmit">ثبت نانوایی و ایجاد حساب</button>
+      </form>
+
+      <p id="loginMessage" class="auth-msg"></p>
     </div>
+  </div>
 
-    <!-- فرم ورود (هم برای مالک هم شاگرد) -->
-    <form id="loginForm">
-      <input id="email" type="email" placeholder="ایمیل شما" autocomplete="username" required>
-      <input id="password" type="password" placeholder="رمز عبور" autocomplete="current-password" required>
-      <button type="submit" class="btn-primary">ورود به برنامه</button>
-    </form>
-
-    <!-- فرم ثبت نام مالک نانوایی -->
-    <form id="signupForm" hidden>
-      <input id="bakeryName" type="text" placeholder="نام نانوایی (مثلاً: برکت)" required>
-      <input id="signupEmail" type="email" placeholder="ایمیل مالک نانوایی" autocomplete="username" required>
-      <input id="signupPassword" type="password" placeholder="رمز عبور (حداقل ۶ رقم)" autocomplete="new-password" required>
-      <button type="submit" class="btn-primary">ثبت نانوایی و ساخت اکانت مالک</button>
-      <small style="display:block; margin-top:8px; color:var(--text-muted); font-size:11px;">
-        پس از ثبت، می‌توانید از داخل برنامه برای شاگرد خود اکانت مشاهده بسازید.
-      </small>
-    </form>
-
-    <p id="loginMessage" style="color:#ef4444; font-size:12px; margin-top:10px;"></p>
-  </section>
-
-  <!-- فضای برنامه -->
+  <!-- فضای اصلی نرم‌افزار -->
   <main id="app" hidden>
     <header>
-      <div class="header-row">
+      <div class="header-top">
         <div>
           <h1 id="displayBakeryName">🥖 نان‌یار</h1>
-          <p id="role" style="font-size:12px; opacity:0.9; margin-top:2px;"></p>
+          <p id="role" style="font-size:12px; opacity:0.9;"></p>
         </div>
-        <button id="logout" style="background:rgba(255,255,255,0.2); border:none; color:white; padding:6px 14px; border-radius:10px; font-weight:700; cursor:pointer;">خروج</button>
+        <button id="logout" class="btn-logout">خروج</button>
       </div>
 
       <div class="header-badges">
-        <div class="badge" id="today">امروز</div>
-        <div class="badge" id="status">🟢 متصل</div>
+        <span class="badge" id="today">امروز</span>
+        <span class="badge" id="status">🟢 متصل</span>
       </div>
     </header>
 
-    <!-- تاریخ -->
-    <div class="date-box">
+    <!-- انتخاب تاریخ -->
+    <div class="date-card">
       <div>
-        <label style="font-size:12px; color:var(--text-muted); display:block;">تاریخ گزارش</label>
-        <span id="persianDate" style="font-weight:800; font-size:14px;"></span>
+        <small style="color:var(--text-muted); font-size:11px; display:block;">تاریخ گزارش:</small>
+        <span id="persianDate"></span>
       </div>
       <input type="date" id="selectedDate">
     </div>
 
-    <!-- درآمد روز -->
-    <section class="income-hero">
-      <span>مجموع دریافتی روز</span>
+    <!-- کارت بزرگ درآمد -->
+    <section class="income-card">
+      <span>مجموع فروش و دریافتی روز</span>
       <h2 id="total">۰</h2>
-      <small style="color:#d1fae5;">تومان</small>
+      <small style="color:#d1fae5; font-size:12px;">تومان</small>
 
-      <div class="income-breakdown">
+      <div class="income-sub">
         <div>
           <p>🫓 مبلغ نان</p>
           <strong id="breadMoney">۰</strong>
@@ -87,30 +674,30 @@
       </div>
     </section>
 
-    <!-- کارت‌های آمار -->
-    <section class="stats-grid">
-      <article class="stat-card" id="stockCard">
+    <!-- آمار ۴گانه هوشمند -->
+    <section class="grid-stats">
+      <article class="stat-box" id="stockCard">
         <div class="icon">🌾</div>
         <p>موجودی انبار آرد</p>
         <strong id="stock">۰</strong>
-        <small id="stockNotice">گونی آرد</small>
+        <small id="stockNotice">گونی موجود</small>
       </article>
 
-      <article class="stat-card">
+      <article class="stat-box">
         <div class="icon">🔥</div>
-        <p>پخت امروز</p>
+        <p>پخت روز</p>
         <strong id="baked">۰</strong>
         <small>گونی مصرفی</small>
       </article>
 
-      <article class="stat-card">
+      <article class="stat-box">
         <div class="icon">🫓</div>
-        <p>تعداد نان توزیع‌شده</p>
+        <p>نان توزیع‌شده</p>
         <strong id="breadCount">۰</strong>
-        <small>عدد قرص نان</small>
+        <small>قرص نان</small>
       </article>
 
-      <article class="stat-card">
+      <article class="stat-box">
         <div class="icon">⚡</div>
         <p>راندمان هر گونی</p>
         <strong id="efficiency">۰</strong>
@@ -118,115 +705,22 @@
       </article>
     </section>
 
-    <!-- بخش عملیات سریع (فقط مخصوص مالک) -->
+    <!-- دسترسی سریع مخصوص مالک -->
     <section id="manager" hidden>
       <div class="section-title">
-        <span>عملیات ثبت روزانه</span>
+        <span>⚡ عملیات روزانه</span>
       </div>
-      <div class="actions-row">
+      <div class="actions-grid">
         <button class="action-btn" data-form="sale">
           <span>🚚</span>
-          ثبت فروش روستا
+          ثبت پخش
         </button>
         <button class="action-btn" data-form="bake">
           <span>🔥</span>
-          ثبت پخت آرد
+          ثبت پخت
         </button>
         <button class="action-btn" data-form="receive">
           <span>🌾</span>
-          ورود سهمیه آرد
+          ورود آرد
         </button>
-      </div>
-
-      <!-- دکمه مدیریت و ساخت حساب شاگرد -->
-      <button id="btnOpenWorkerModal" style="background:#fef3c7; border:1px dashed #f59e0b; color:#92400e; padding:12px; border-radius:14px; width:100%; font-weight:800; font-size:13px; margin-bottom:15px; cursor:pointer;">
-        👥 ایجاد حساب کاربری برای شاگرد / همکار (فقط مشاهده)
-      </button>
-    </section>
-
-    <!-- اشتراک گزارش -->
-    <button id="btnShare" class="btn-share">
-      <span>📲</span>
-      ارسال گزارش روز در ایتا / روبیکا / واتساپ
-    </button>
-
-    <!-- تفکیک روستاها -->
-    <div class="section-title">
-      <span>🏘️ آمار به تفکیک روستاها</span>
-    </div>
-    <div id="villages"></div>
-
-    <!-- سوابق ثبت شده -->
-    <div class="section-title">
-      <span>📋 سوابق ثبت‌شده امروز</span>
-    </div>
-    <div id="records"></div>
-  </main>
-
-  <!-- مودال ثبت ورود آرد و پخت و فروش -->
-  <dialog id="editor">
-    <form id="entryForm">
-      <h3 id="formTitle" style="color:var(--primary-dark); margin-bottom:12px; font-weight:800;"></h3>
-
-      <label style="font-size:12px; color:var(--text-muted);">تاریخ</label>
-      <input type="date" id="entryDate" required>
-
-      <div id="saleFields">
-        <label style="font-size:12px; color:var(--text-muted);">نام روستا</label>
-        <input id="village" list="villageList" maxlength="80" placeholder="مثلاً روستای بالا">
-        <datalist id="villageList"></datalist>
-
-        <label style="font-size:12px; color:var(--text-muted);">تعداد نان تحویلی</label>
-        <input id="bread" type="number" min="0" step="1" inputmode="numeric" placeholder="مثلاً ۵۰۰">
-
-        <label style="font-size:12px; color:var(--text-muted);">مبلغ نان (تومان)</label>
-        <input id="money" type="number" min="0" step="1000" inputmode="numeric" placeholder="مبلغ کارت‌خوان">
-
-        <label style="font-size:12px; color:var(--text-muted);">تعداد نایلون (هر عدد ۵,۰۰۰ ت)</label>
-        <input id="bags" type="number" min="0" step="1" inputmode="numeric" value="0">
-
-        <div class="calc-preview">
-          <p>مبلغ نایلون: <b id="bagPreview">۰ تومان</b></p>
-          <h3>جمع کل روستا: <span id="sumPreview">۰ تومان</span></h3>
-        </div>
-      </div>
-
-      <div id="flourFields">
-        <label style="font-size:12px; color:var(--text-muted);">تعداد گونی آرد</label>
-        <input id="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="مثلاً ۱۲٫۵">
-      </div>
-
-      <button type="submit" class="btn-primary">ثبت نهایی</button>
-      <button type="button" id="cancel" class="btn-secondary">انصراف</button>
-    </form>
-  </dialog>
-
-  <!-- مودال ساخت حساب برای شاگرد -->
-  <dialog id="workerModal">
-    <form id="workerForm">
-      <h3 style="color:var(--primary-dark); margin-bottom:8px; font-weight:800;">👥 ساخت حساب برای شاگرد / همکار</h3>
-      <p style="font-size:12px; color:var(--text-muted); margin-bottom:14px;">
-        یک ایمیل و رمز عبور برای شاگرد خود تعیین کنید. او با این مشخصات وارد برنامه می‌شود و فقط می‌تواند حساب‌ها را ببیند.
-      </p>
-
-      <label style="font-size:12px; color:var(--text-muted);">ایمیل شاگرد</label>
-      <input id="workerEmail" type="email" placeholder="مثلاً: shagherd@gmail.com" required>
-
-      <label style="font-size:12px; color:var(--text-muted);">رمز عبور شاگرد (حداقل ۶ رقم)</label>
-      <input id="workerPass" type="password" placeholder="مثلاً: 123456" required>
-
-      <button type="submit" class="btn-primary">ساخت اکانت شاگرد</button>
-      <button type="button" id="cancelWorker" class="btn-secondary">انصراف</button>
-    </form>
-  </dialog>
-
-  <div id="toast" hidden></div>
-
-  <!-- اسکریپت‌ها -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="./firebase-config.js"></script>
-  <script src="./app.js"></script>
-</body>
-</html>
+      
