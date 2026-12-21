@@ -1,120 +1,50 @@
-name: Build Nanyaar APK
+name: Build Android APK
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
-
-permissions:
-  contents: read
+    branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   build:
-    name: Build Android APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
 
     steps:
-      - name: Download Project Files
+      - name: Checkout Source Code
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      - name: Set up Java Development Kit (JDK 17)
+        uses: actions/setup-java@v5
         with:
-          distribution: temurin
+          distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Gradle 8.9
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
 
-      - name: Configure Android SDK
-        shell: bash
+      - name: Prepare Keystore & Build Release APK
         run: |
-          set -e
-          SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK_PATH" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_PATH" >> "$GITHUB_ENV"
-          echo "$SDK_PATH/platform-tools" >> "$GITHUB_PATH"
-          echo "$SDK_PATH/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-
-      # ایجاد کلید اختصاصی ثابت و دائمی نان‌یار
-      - name: Generate Permanent Keystore
-        shell: bash
-        run: |
-          set -e
           mkdir -p android/app
+          
+          # تولید کلید امضای دائمی با مشخصات ثابت
           keytool -genkeypair -v \
             -keystore android/app/permanent.keystore \
             -alias nanyaar_key \
             -keyalg RSA \
             -keysize 2048 \
             -validity 10000 \
-            -storepass "NanyaarBakery2025" \
-            -keypass "NanyaarBakery2025" \
-            -dname "CN=Nanyaar, OU=App, O=Bakery, L=Tehran, ST=Tehran, C=IR"
-
-      - name: Create Android Directories & Copy Files
-        shell: bash
-        run: |
-          set -e
+            -storepass NanyaarBakery2025 \
+            -keypass NanyaarBakery2025 \
+            -dname "CN=Nanyaar Bakery, OU=Nanyaar, O=Nanyaar, L=Tehran, ST=Tehran, C=IR"
+          
+          # کپی فایل‌های وب به داخل assets اندروید
           mkdir -p android/app/src/main/assets
-          mkdir -p android/app/src/main/res/values
-          mkdir -p android/app/src/main/res/drawable
-          mkdir -p android/app/src/main/java/ir/nanyaar/app
-
-          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
-
-          ASSETS="android/app/src/main/assets"
-          cp index.html "$ASSETS/"
-          cp app.js "$ASSETS/"
-          cp firebase-config.js "$ASSETS/"
-          if [ -f "style.css" ]; then cp style.css "$ASSETS/"; fi
-          if [ -f "manifest.json" ]; then cp manifest.json "$ASSETS/"; fi
-          if [ -f "icon.svg" ]; then cp icon.svg "$ASSETS/"; fi
-
-      - name: Download Firebase Libraries
-        shell: bash
-        run: |
-          set -e
-          cd android/app/src/main/assets
-          BASE_URL="https://www.gstatic.com/firebasejs/10.14.1"
-          for file in firebase-app-compat.js firebase-auth-compat.js firebase-firestore-compat.js; do
-            curl --fail --silent --show-error --location --retry 5 "$BASE_URL/$file" -o "$file"
-          done
-          sed -i 's|https://www.gstatic.com/firebasejs/10.14.1/|./|g' index.html
-          sed -i 's/if ("serviceWorker" in navigator)/if (false)/g' app.js
-
-      - name: Configure Gradle with Auto-Increment Versioning
-        shell: bash
-        run: |
-          cat > android/settings.gradle <<'EOF'
-          pluginManagement {
-              repositories { google(); mavenCentral(); gradlePluginPortal() }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories { google(); mavenCentral() }
-          }
-          rootProject.name = 'Nanyaar'
-          include ':app'
-          EOF
-
-          cat > android/gradle.properties <<'EOF'
-          android.useAndroidX=true
-          android.enableJetifier=false
-          org.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8
-          EOF
-
-          cat > android/build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application' version '8.7.3' apply false
-          }
-          EOF
-
-          cat > android/app/build.gradle <<EOF
+          cp index.html android/app/src/main/assets/index.html
+          cp app.js android/app/src/main/assets/app.js
+          cp firebase-config.js android/app/src/main/assets/firebase-config.js
+          
+          # ساخت فایل پیکربندی Gradle برای امضای دائمی با release
+          cat << 'EOF' > android/app/build.gradle
           plugins {
               id 'com.android.application'
           }
@@ -122,35 +52,31 @@ jobs:
           android {
               namespace 'ir.nanyaar.app'
               compileSdk 35
-              buildToolsVersion '35.0.0'
 
               defaultConfig {
                   applicationId "ir.nanyaar.app"
                   minSdk 24
                   targetSdk 35
                   versionCode ${{ github.run_number }}
-                  versionName "1.${{ github.run_number }}"
+                  versionName "1.0.${{ github.run_number }}"
               }
 
               signingConfigs {
                   release {
-                      storeFile file("permanent.keystore")
-                      storePassword "NanyaarBakery2025"
-                      keyAlias "nanyaar_key"
-                      keyPassword "NanyaarBakery2025"
+                      storeFile file('permanent.keystore')
+                      storePassword 'NanyaarBakery2025'
+                      keyAlias 'nanyaar_key'
+                      keyPassword 'NanyaarBakery2025'
                   }
               }
 
               buildTypes {
                   release {
-                      signingConfig signingConfigs.release
                       minifyEnabled false
-                  }
-                  debug {
                       signingConfig signingConfigs.release
+                      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
                   }
               }
-
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
@@ -158,94 +84,18 @@ jobs:
           }
 
           dependencies {
+              implementation 'androidx.appcompat:appcompat:1.7.0'
               implementation 'androidx.webkit:webkit:1.12.1'
+              implementation 'com.google.android.material:material:1.12.0'
           }
           EOF
 
-      - name: Create Android Resources
-        shell: bash
-        run: |
-          cat > android/app/src/main/AndroidManifest.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET"/>
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
 
-              <application
-                  android:label="نان‌یار"
-                  android:icon="@drawable/ic_launcher"
-                  android:theme="@style/AppTheme"
-                  android:allowBackup="false"
-                  android:supportsRtl="true"
-                  android:usesCleartextTraffic="false">
-
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:windowSoftInputMode="adjustResize">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
-
-          cat > android/app/src/main/res/values/styles.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-                  <item name="android:windowBackground">#F8FAFC</item>
-                  <item name="android:statusBarColor">#064E3B</item>
-                  <item name="android:navigationBarColor">#064E3B</item>
-                  <item name="android:colorAccent">#059669</item>
-                  <item name="android:windowNoTitle">true</item>
-              </style>
-          </resources>
-          EOF
-
-          cat > android/app/src/main/res/drawable/ic_launcher.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#064E3B" android:pathData="M0,0 L108,0 L108,108 L0,108 Z"/>
-              <group android:rotation="-35" android:pivotX="54" android:pivotY="54">
-                  <path android:fillColor="#D97706" android:pathData="M32,34 L76,34 C102,34 102,76 76,76 L32,76 C6,76 6,34 32,34 Z"/>
-                  <path android:fillColor="#FBBF24" android:pathData="M32,31 L76,31 C100,31 100,69 76,69 L32,69 C8,69 8,31 32,31 Z"/>
-              </group>
-          </vector>
-          EOF
-
-      - name: Create MainActivity
-        shell: bash
-        run: |
-          cat > android/app/src/main/java/ir/nanyaar/app/MainActivity.java <<'EOF'
-          package ir.nanyaar.app;
-
-          import android.app.Activity;
-          import android.os.Bundle;
-          import android.os.Build;
-          import android.graphics.Color;
-          import android.view.WindowInsets;
-          import android.webkit.WebView;
-          import android.webkit.WebSettings;
-          import android.webkit.WebViewClient;
-          import android.webkit.WebChromeClient;
-          import android.webkit.WebResourceRequest;
-          import android.webkit.WebResourceResponse;
-          import androidx.webkit.WebViewAssetLoader;
-
-          public class MainActivity extends Activity {
-              private WebView webView;
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  webView = new WebView(this);
-                  webView.setBackgroundColor(Color.parseColor("#F8FAFC"));
-                  setContentView(webView);
-
-                  if (Build.VERSION.SDK_INT >= 35) {
-                      webView.setOnApplyWindowInsetsListener((view, 
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nanyaar-app
+          path: android/app/build/outputs/apk/release/app-release.apk
