@@ -1,6 +1,6 @@
 /**
  * Nanyaar (نان‌یار) - Bakery Management
- * Clean Solar Hijri (شمسی) Date Filter & Standard Logic
+ * Pure Solar Hijri Dates + Bread Unit Price Management
  */
 
 if (!firebase.apps.length) {
@@ -21,7 +21,7 @@ let bakeryUnsubscribe = null;
 let allEntries = [];
 let deleteTargetId = null;
 
-// Default to today's date
+// Currently selected Solar Hijri date (YYYY-MM-DD internally)
 let selectedDateStr = getTodayDateStr();
 
 // --- 100% SOLAR HIJRI DATE HELPERS ---
@@ -149,6 +149,14 @@ function listenToBakery(bakeryId) {
     if (doc.exists) {
       currentBakery = { id: doc.id, ...doc.data() };
       document.getElementById('bakeryNameHeader').textContent = currentBakery.name || 'نان‌یار';
+
+      // مقداردهی اینپوت قیمت فی نان
+      const priceInput = document.getElementById('bakeryBreadPriceInput');
+      if (priceInput && document.activeElement !== priceInput) {
+        priceInput.value = currentBakery.breadPrice || '';
+      }
+
+      calcSalePreview();
       updateStats();
     }
   });
@@ -166,7 +174,37 @@ function listenToEntries(bakeryId) {
     });
 }
 
-// --- DATE STEPPING ---
+// --- BREAD UNIT PRICE UPDATE (ویرایش و ثبت قیمت فی نان) ---
+
+async function handleUpdateBreadPrice(e) {
+  e.preventDefault();
+  if (!userProfile || userProfile.role !== 'owner') return;
+
+  const newPrice = Number(document.getElementById('bakeryBreadPriceInput').value);
+  if (newPrice <= 0) {
+    alert('لطفاً قیمت معتبری وارد کنید.');
+    return;
+  }
+
+  const btn = document.getElementById('btnSaveBreadPrice');
+  btn.disabled = true;
+  btn.textContent = 'در حال ثبت...';
+
+  try {
+    await db.collection('bakeries').doc(userProfile.bakeryId).update({
+      breadPrice: newPrice
+    });
+    alert(`قیمت فی نان با موفقیت روی ${toFa(newPrice)} تومان تنظیم شد.`);
+    calcSalePreview();
+  } catch (err) {
+    alert('خطا در ذخیره قیمت: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'ذخیره قیمت';
+  }
+}
+
+// --- DATE STEPPING (شمسی) ---
 
 function stepDate(offset) {
   selectedDateStr = shiftDateStr(selectedDateStr, offset);
@@ -220,7 +258,7 @@ function populateHistoryDropdown() {
 // --- STATS CALCULATION ---
 
 function updateStats() {
-  // Inventory
+  // 1. Inventory
   let rec = 0, baked = 0;
   allEntries.forEach(e => {
     if (e.type === 'receive') rec += Number(e.amount || 0);
@@ -232,7 +270,7 @@ function updateStats() {
   document.getElementById('statRemainingFlour').textContent = toFa(Math.round(remaining * 10) / 10);
   document.getElementById('flourAlert').style.display = remaining <= 10 ? 'inline' : 'none';
 
-  // Selected Day Breakdown
+  // 2. Selected Day Breakdown
   let dayFlourAmt = 0, dayBreadAmt = 0, dayBagsAmt = 0, dayRev = 0;
   const dayVillages = [];
 
@@ -301,12 +339,18 @@ function renderVillageList(entries) {
 function calcSalePreview() {
   const bread = Number(document.getElementById('breadCountInput')?.value || 0);
   const bags = Number(document.getElementById('bagCountInput')?.value || 0);
-  const unitPrice = currentBakery ? Number(currentBakery.breadPrice || 0) : 0;
+  
+  // استفاده از قیمت داخل اینپوت یا نانوایی
+  const unitPriceInput = document.getElementById('bakeryBreadPriceInput');
+  const unitPrice = unitPriceInput && unitPriceInput.value ? Number(unitPriceInput.value) : (currentBakery ? Number(currentBakery.breadPrice || 0) : 0);
 
   const breadM = bread * unitPrice;
   const bagM = bags * 5000;
   const total = breadM + bagM;
 
+  if (document.getElementById('prevBreadUnitPrice')) {
+    document.getElementById('prevBreadUnitPrice').textContent = `${toFa(unitPrice)} تومان`;
+  }
   document.getElementById('prevBreadMoney').textContent = `${toFa(breadM)} تومان`;
   document.getElementById('prevBagMoney').textContent = `${toFa(bagM)} تومان`;
   document.getElementById('prevTotalMoney').textContent = `${toFa(total)} تومان`;
@@ -319,7 +363,9 @@ async function handleRecordSale(e) {
   const village = document.getElementById('villageNameInput').value.trim();
   const bread = Number(document.getElementById('breadCountInput').value);
   const bags = Number(document.getElementById('bagCountInput').value || 0);
-  const unitPrice = currentBakery ? Number(currentBakery.breadPrice || 0) : 0;
+  
+  const unitPriceInput = document.getElementById('bakeryBreadPriceInput');
+  const unitPrice = unitPriceInput && unitPriceInput.value ? Number(unitPriceInput.value) : (currentBakery ? Number(currentBakery.breadPrice || 0) : 0);
   const bagPrice = 5000;
   const totalMoney = (bread * unitPrice) + (bags * bagPrice);
 
