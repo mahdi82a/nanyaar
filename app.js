@@ -15,6 +15,7 @@ let currentType = "";
 let editingId = null;
 let unsubscribe = null;
 let toastTimer;
+let isRegistering = false; // جلوگیری از گیر کردن در ثبت‌نام
 
 const titles = { sale: "🚚 ثبت پخش نان روستا", bake: "🔥 ثبت پخت روزانه", receive: "🌾 دریافت سهمیه آرد" };
 
@@ -50,20 +51,26 @@ function switchTab(toLogin) {
 $("tabLogin").onclick = () => switchTab(true);
 $("tabSignup").onclick = () => switchTab(false);
 
-// ۱. ورود کاربر (مالک یا شاگرد)
+// ۱. فرم ورود
 $("loginForm").addEventListener("submit", async e => {
   e.preventDefault();
+  $("btnLoginSubmit").disabled = true;
+  $("loginMessage").style.color = "#059669";
   $("loginMessage").textContent = "در حال ورود...";
+
   try {
     await auth.signInWithEmailAndPassword($("email").value.trim().toLowerCase(), $("password").value);
     $("password").value = "";
     $("loginMessage").textContent = "";
   } catch (err) {
+    $("loginMessage").style.color = "#dc2626";
     $("loginMessage").textContent = "ایمیل یا رمز عبور اشتباه است.";
+  } finally {
+    $("btnLoginSubmit").disabled = false;
   }
 });
 
-// ۲. ثبت نام مالک جدید با نانوایی مستقل
+// ۲. فرم ثبت‌نام نانوایی جدید (رفع باگ معلق ماندن)
 $("signupForm").addEventListener("submit", async e => {
   e.preventDefault();
   const name = $("bakeryName").value.trim();
@@ -71,16 +78,20 @@ $("signupForm").addEventListener("submit", async e => {
   const pass = $("signupPassword").value;
 
   if (pass.length < 6) {
-    $("loginMessage").textContent = "رمز عبور حداقل ۶ رقم باشد.";
+    $("loginMessage").style.color = "#dc2626";
+    $("loginMessage").textContent = "رمز عبور باید حداقل ۶ کاراکتر باشد.";
     return;
   }
 
-  $("loginMessage").textContent = "در حال ثبت نانوایی...";
+  isRegistering = true;
+  $("btnSignupSubmit").disabled = true;
+  $("loginMessage").style.color = "#059669";
+  $("loginMessage").textContent = "در حال ثبت نانوایی و ایجاد دیتابیس...";
+
   try {
     const cred = await auth.createUserWithEmailAndPassword(email, pass);
     const uid = cred.user.uid;
 
-    // ثبت مشخصات مالک و نانوایی
     await db.collection("users").doc(uid).set({
       role: "owner",
       bakeryId: uid,
@@ -89,15 +100,25 @@ $("signupForm").addEventListener("submit", async e => {
       createdAt: Date.now()
     });
 
-    toast("نانوایی با موفقیت ثبت شد!");
+    isRegistering = false;
+    $("loginMessage").textContent = "";
+    toast("نانوایی با موفقیت ساخته شد! خوش آمدید.");
+    loadUserData(cred.user);
   } catch (err) {
-    $("loginMessage").textContent = "خطا: ایمیل تکراری است یا مشکلی پیش آمد.";
+    isRegistering = false;
+    $("btnSignupSubmit").disabled = false;
+    $("loginMessage").style.color = "#dc2626";
+    if (err.code === "auth/email-already-in-use") {
+      $("loginMessage").textContent = "این ایمیل قبلاً ثبت شده است. از برگه ورود وارد شوید.";
+    } else {
+      $("loginMessage").textContent = "خطا: " + (err.message || "مشکلی در ثبت‌نام رخ داد.");
+    }
   }
 });
 
 $("logout").onclick = async () => { await auth.signOut(); };
 
-// ۳. ساخت اکانت شاگرد توسط مالک
+// ۳. ایجاد حساب برای شاگرد
 $("btnOpenWorkerModal").onclick = () => {
   $("workerForm").reset();
   $("workerModal").showModal();
@@ -115,10 +136,8 @@ $("workerForm").addEventListener("submit", async e => {
   }
 
   try {
-    toast("در حال ایجاد حساب شاگرد...");
-
-    // ساخت کاربر با یک اینستنس ثانویه تا مالک از برنامه لاگ‌اوت نشود!
-    const secondaryApp = firebase.initializeApp(firebaseConfig, "SecondaryApp");
+    toast("در حال ایجاد حساب همکار...");
+    const secondaryApp = firebase.initializeApp(firebaseConfig, "WorkerApp_" + Date.now());
     const secondaryAuth = secondaryApp.auth();
 
     const cred = await secondaryAuth.createUserWithEmailAndPassword(wEmail, wPass);
@@ -134,19 +153,57 @@ $("workerForm").addEventListener("submit", async e => {
     });
 
     await secondaryApp.delete();
-
     $("workerModal").close();
-    alert(`حساب شاگرد ساخته شد! 🎉\n\nایمیل: ${wEmail}\nرمز: ${wPass}\n\nشاگرد می‌تواند روی گوشی خود با این مشخصات وارد شود.`);
+    alert(`اکانت شاگرد با موفقیت ساخته شد! 🎉\n\nایمیل: ${wEmail}\nرمز: ${wPass}\n\nشاگرد می‌تواند روی گوشی خود وارد شود.`);
   } catch (err) {
-    alert("خطا در ساخت حساب شاگرد: " + err.message);
+    alert("خطا در ایجاد حساب شاگرد: " + err.message);
   }
 });
 
-// ۴. بررسی احراز هویت و لود نانوایی
+// ۴. بارگذاری اطلاعات کاربر
+async function loadUserData(user) {
+  try {
+    const userDoc = await db.collection("users").doc(user.uid).get();
+    if (!userDoc.exists) {
+      if (!isRegistering) {
+        auth.signOut();
+        $("loginMessage").textContent = "پروفایل کاربری یافت نشد.";
+      }
+      return;
+    }
+
+    const uData = userDoc.data();
+    currentBakeryId = uData.bakeryId;
+    currentUserRole = uData.role;
+    currentBakeryName = uData.bakeryName || "نانوایی";
+    isOwner = (currentUserRole === "owner");
+
+    $("displayBakeryName").textContent = "🥖 نانوایی " + currentBakeryName;
+    $("role").textContent = isOwner ? "👑 مالک نانوایی (دسترسی کامل)" : "👤 همکار (فقط مشاهده آمار)";
+
+    $("login").hidden = true;
+    $("app").hidden = false;
+    $("manager").hidden = !isOwner;
+
+    render();
+
+    const bakeryEntries = db.collection("bakeries").doc(currentBakeryId).collection("entries");
+    unsubscribe = bakeryEntries.onSnapshot({ includeMetadataChanges: true }, snap => {
+      records = snap.docs.map(d => ({ ...d.data(), id: d.id, pending: d.metadata.hasPendingWrites }));
+      if (snap.metadata.hasPendingWrites) $("status").textContent = "🟡 در حال ارسال به سرور";
+      else if (snap.metadata.fromCache) $("status").textContent = "🟠 نمایش آفلاین";
+      else $("status").textContent = "🟢 متصل و هماهنگ";
+      render();
+    });
+  } catch (err) {
+    toast("خطا در همگام‌سازی دسترسی.");
+  }
+}
+
 async function start() {
   try { await db.enablePersistence({ synchronizeTabs: true }); } catch (e) {}
 
-  auth.onAuthStateChanged(async user => {
+  auth.onAuthStateChanged(user => {
     if (unsubscribe) { unsubscribe(); unsubscribe = null; }
     records = [];
     isOwner = false;
@@ -158,43 +215,8 @@ async function start() {
       return;
     }
 
-    try {
-      // خواندن نقش کاربر و شناسه نانوایی
-      const userDoc = await db.collection("users").doc(user.uid).get();
-      if (!userDoc.exists) {
-        auth.signOut();
-        $("loginMessage").textContent = "اطلاعات حساب کاربری یافت نشد.";
-        return;
-      }
-
-      const uData = userDoc.data();
-      currentBakeryId = uData.bakeryId;
-      currentUserRole = uData.role;
-      currentBakeryName = uData.bakeryName || "نانوایی";
-      isOwner = (currentUserRole === "owner");
-
-      $("displayBakeryName").textContent = "🥖 نانوایی " + currentBakeryName;
-      $("role").textContent = isOwner ? "👑 مالک نانوایی (دسترسی کامل)" : "👤 همکار / شاگرد (فقط مشاهده)";
-
-      $("login").hidden = true;
-      $("app").hidden = false;
-      $("manager").hidden = !isOwner;
-
-      render();
-
-      // گوش دادن به داده‌های نانوایی مربوطه
-      const bakeryEntries = db.collection("bakeries").doc(currentBakeryId).collection("entries");
-
-      unsubscribe = bakeryEntries.onSnapshot({ includeMetadataChanges: true }, snap => {
-        records = snap.docs.map(d => ({ ...d.data(), id: d.id, pending: d.metadata.hasPendingWrites }));
-        if (snap.metadata.hasPendingWrites) $("status").textContent = "🟡 در حال ارسال...";
-        else if (snap.metadata.fromCache) $("status").textContent = "🟠 نمایش آفلاین";
-        else $("status").textContent = "🟢 متصل و هماهنگ";
-        render();
-      });
-
-    } catch (err) {
-      toast("خطا در خواندن دسترسی کاربر.");
+    if (!isRegistering) {
+      loadUserData(user);
     }
   });
 }
@@ -228,8 +250,8 @@ function render() {
   $("efficiency").textContent = efficiency > 0 ? format(efficiency) : "ـ";
 
   const isLowStock = inventory < 10;
-  $("stockCard").classList.toggle("card-warning", isLowStock);
-  $("stockNotice").textContent = isLowStock ? "⚠️ هشدار موجودی کم!" : "گونی آرد موجود";
+  $("stockCard").classList.toggle("stat-warning", isLowStock);
+  $("stockNotice").textContent = isLowStock ? "⚠️ موجودی انبار کم است!" : "گونی موجود در انبار";
 
   // تفکیک روستاها
   const groups = new Map();
@@ -250,20 +272,20 @@ function render() {
     const sharePercent = totalSalesMoney > 0 ? Math.round((vTotal / totalSalesMoney) * 100) : 0;
 
     const card = document.createElement("article");
-    card.className = "village-card";
+    card.className = "village-item";
     card.innerHTML = `
-      <div class="village-card-header">
+      <div class="village-top">
         <h4>🏘️ ${name}</h4>
-        <span class="village-share-tag">${sharePercent}% فروش</span>
+        <span class="village-badge">${sharePercent}% کل فروش</span>
       </div>
-      <div class="village-details">
+      <div class="village-grid">
         <div>🫓 نان: <b>${format(g.bread)}</b> عدد</div>
         <div>🛍️ نایلون: <b>${format(g.bags)}</b> عدد</div>
-        <div>💳 کارت‌خوان: <b>${format(g.money)}</b> ت</div>
+        <div>💳 نان: <b>${format(g.money)}</b> ت</div>
         <div>💰 نایلون: <b>${format(g.bagMoney)}</b> ت</div>
       </div>
-      <div class="village-total">
-        <span>مجموع:</span>
+      <div class="village-sum">
+        <span>جمع کل روستا:</span>
         <span>${format(vTotal)} تومان</span>
       </div>
     `;
@@ -271,16 +293,16 @@ function render() {
   }
 
   if (!groups.size) {
-    $("villages").innerHTML = `<p style="text-align:center; color:var(--text-muted); font-size:13px; padding:15px;">هیچ پخشی برای این روز ثبت نشده است.</p>`;
+    $("villages").innerHTML = `<p style="text-align:center; color:var(--text-muted); font-size:13px; padding:12px;">هنوز فروشی برای این روز ثبت نشده است.</p>`;
   }
 
-  // لیست سوابق روز
+  // سوابق ثبت‌شده
   $("records").replaceChildren();
   daily.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
   for (const r of daily) {
     const card = document.createElement("div");
-    card.className = "record-item";
+    card.className = "record-card";
 
     const title = r.type === "sale"
       ? `🚚 ${r.village} (${format(r.bread)} نان)`
@@ -289,13 +311,13 @@ function render() {
     card.innerHTML = `
       <div>
         <strong>${title}</strong>
-        <p style="font-size:11px; color:var(--text-muted);">${new Date(r.createdAt || Date.now()).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })}</p>
+        <small>${new Date(r.createdAt || Date.now()).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })}</small>
       </div>
     `;
 
     if (isOwner) {
       const ops = document.createElement("div");
-      ops.className = "record-ops";
+      ops.className = "record-actions";
 
       const editBtn = document.createElement("button");
       editBtn.textContent = "✏️";
@@ -316,13 +338,13 @@ function render() {
   }
 
   if (!daily.length) {
-    $("records").innerHTML = `<p style="text-align:center; color:var(--text-muted); font-size:13px; padding:15px;">موردی برای این تاریخ ثبت نشده است.</p>`;
+    $("records").innerHTML = `<p style="text-align:center; color:var(--text-muted); font-size:13px; padding:12px;">موردی برای این تاریخ ثبت نشده است.</p>`;
   }
 
-  // اشتراک گذاری
+  // اشتراک‌گذاری در ایتا و روبیکا
   $("btnShare").onclick = () => {
     if (!daily.length) {
-      toast("آماری برای اشتراک وجود ندارد.");
+      toast("آماری برای اشتراک‌گذاری وجود ندارد.");
       return;
     }
 
@@ -337,14 +359,14 @@ function render() {
       reportText += `▫️ *${name}*: ${format(g.bread)} نان | ${format(g.money + g.bagMoney)} ت\n`;
     }
 
-    reportText += `\n💰 *جمع کل صندوق:* ${format(money + bagMoney)} تومان\n`;
-    reportText += `📱 ثبت در حساب‌یار نانوایی`;
+    reportText += `\n💰 *جمع کل دریافتی:* ${format(money + bagMoney)} تومان\n`;
+    reportText += `📱 ثبت شده در اپلیکیشن نان‌یار`;
 
     if (navigator.share) {
       navigator.share({ title: "گزارش نانوایی", text: reportText }).catch(() => {});
     } else {
       navigator.clipboard.writeText(reportText).then(() => {
-        toast("متن گزارش کپی شد! در ایتا یا واتساپ الصاق (Paste) کنید.");
+        toast("متن گزارش کپی شد! می‌توانید در پیام‌رسان الصاق (Paste) کنید.");
       });
     }
   };
@@ -420,7 +442,7 @@ $("entryForm").addEventListener("submit", event => {
   ref.set(data).catch(() => toast("خطا در ذخیره اطلاعات"));
   $("selectedDate").value = data.date;
   $("editor").close();
-  toast("اطلاعات ذخیره شد.");
+  toast("اطلاعات ثبت شد.");
 });
 
 start();
