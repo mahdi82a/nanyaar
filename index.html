@@ -137,7 +137,7 @@
     .auth-tabs { display: flex; background: #f1f5f9; border-radius: 10px; padding: 4px; margin-bottom: 16px; }
     .auth-tab { flex: 1; padding: 8px; text-align: center; border: none; background: transparent; font-weight: 700; font-size: 0.88rem; border-radius: 8px; cursor: pointer; color: var(--text-muted); }
     .auth-tab.active { background: #fff; color: var(--primary-dark); box-shadow: var(--shadow); }
-    .auth-error { background: #fee2e2; color: #b91c1c; padding: 8px 12px; border-radius: 8px; font-size: 0.8rem; margin-bottom: 12px; }
+    .auth-error { background: #fee2e2; color: #b91c1c; padding: 10px 12px; border-radius: 8px; font-size: 0.82rem; margin-bottom: 14px; border: 1px solid #fca5a5; line-height: 1.4; }
   </style>
 
   <!-- Firebase v10 Compat SDK -->
@@ -170,7 +170,7 @@
       <!-- Login Form -->
       <form id="loginForm">
         <div class="form-group">
-          <label>ایمیل یا نام کاربری:</label>
+          <label>ایمیل مدیر یا شاطر:</label>
           <input type="email" id="loginEmail" class="input-field" placeholder="example@mail.com" required dir="ltr">
         </div>
         <div class="form-group">
@@ -178,6 +178,10 @@
           <input type="password" id="loginPassword" class="input-field" placeholder="******" required dir="ltr">
         </div>
         <button type="submit" class="btn-primary" id="loginBtn">ورود به برنامه</button>
+        
+        <div style="text-align: center; margin-top: 12px;">
+          <button type="button" onclick="forgotPassword()" style="background: none; border: none; color: var(--secondary); font-size: 0.8rem; cursor: pointer; text-decoration: underline;">فراموشی رمز عبور؟</button>
+        </div>
       </form>
 
       <!-- Register Form -->
