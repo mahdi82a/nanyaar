@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>نان‌یار - مدیریت هوشمند نانوایی</title>
+  <title>نان‌یار - مدیریت نانوایی</title>
 
   <!-- Google Fonts: Vazirmatn -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com">
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 
   <script>
     function switchAuthTab(tab) {
       var loginTab = document.getElementById('loginTabBtn');
       var registerTab = document.getElementById('registerTabBtn');
-      var loginForm = document.getElementById('loginForm');
-      var registerForm = document.getElementById('registerForm');
+      var loginBox = document.getElementById('loginFormBox');
+      var registerBox = document.getElementById('registerFormBox');
       var errorMsg = document.getElementById('authErrorMsg');
 
       if (errorMsg) errorMsg.classList.add('hidden');
@@ -23,13 +23,13 @@
       if (tab === 'login') {
         if (loginTab) loginTab.classList.add('active');
         if (registerTab) registerTab.classList.remove('active');
-        if (loginForm) loginForm.classList.remove('hidden');
-        if (registerForm) registerForm.classList.add('hidden');
+        if (loginBox) loginBox.classList.remove('hidden');
+        if (registerBox) registerBox.classList.add('hidden');
       } else {
         if (registerTab) registerTab.classList.add('active');
         if (loginTab) loginTab.classList.remove('active');
-        if (registerForm) registerForm.classList.remove('hidden');
-        if (loginForm) loginForm.classList.add('hidden');
+        if (registerBox) registerBox.classList.remove('hidden');
+        if (loginBox) loginBox.classList.add('hidden');
       }
     }
   </script>
@@ -50,8 +50,8 @@
       --text-muted: #64748b;
       --border: #e2e8f0;
       --radius: 14px;
-      --shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.06), 0 2px 6px -2px rgba(0, 0, 0, 0.04);
-      --shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.08), 0 4px 10px -2px rgba(0, 0, 0, 0.04);
+      --shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.06);
+      --shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.08);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Vazirmatn', -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
@@ -70,7 +70,6 @@
     .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; border: none; background: transparent; color: var(--text-muted); cursor: pointer; transition: all 0.2s; font-size: 0.72rem; font-weight: 600; gap: 2px; }
     .nav-item .nav-icon { font-size: 1.25rem; }
     .nav-item.active { color: var(--primary-dark); font-weight: 800; }
-    .nav-item.active .nav-icon { transform: scale(1.12); }
 
     .container { max-width: 600px; margin: 0 auto; padding: 14px 14px 20px 14px; }
     .card { background: var(--card-bg); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow); border: 1px solid var(--border); }
@@ -99,7 +98,7 @@
 
     .form-group { margin-bottom: 12px; }
     .form-group label { display: block; font-size: 0.82rem; font-weight: 700; margin-bottom: 5px; color: var(--text); }
-    .input-field { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); font-size: 0.92rem; outline: none; background: #fff; transition: border-color 0.2s; }
+    .input-field { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); font-size: 0.92rem; outline: none; background: #fff; }
     .input-field:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.15); }
 
     .btn-primary { width: 100%; padding: 12px; background: var(--primary-gradient); color: #fff; border: none; border-radius: 10px; font-size: 0.95rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 12px rgba(217, 119, 6, 0.25); }
@@ -124,20 +123,19 @@
     .flour-history-date { font-size: 0.75rem; color: var(--text-muted); }
 
     .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
-    .modal-card { background: #fff; border-radius: 16px; width: 100%; max-width: 440px; padding: 18px; box-shadow: var(--shadow-lg); animation: slideUp 0.2s ease-out; }
+    .modal-card { background: #fff; border-radius: 16px; width: 100%; max-width: 440px; padding: 18px; box-shadow: var(--shadow-lg); }
     .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
     .modal-header h3 { font-size: 1.05rem; font-weight: 800; }
     .btn-close { background: transparent; border: none; font-size: 1.2rem; cursor: pointer; color: var(--text-muted); }
     .modal-actions { display: flex; gap: 8px; margin-top: 14px; }
-    @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
-    .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #1e293b; color: #fff; padding: 10px 18px; border-radius: 30px; font-size: 0.85rem; font-weight: 600; z-index: 200; box-shadow: var(--shadow-lg); transition: opacity 0.3s; }
+    .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #1e293b; color: #fff; padding: 10px 18px; border-radius: 30px; font-size: 0.85rem; font-weight: 600; z-index: 200; box-shadow: var(--shadow-lg); }
 
-    .auth-box { max-width: 400px; margin: 40px auto; background: #fff; border-radius: 18px; padding: 22px; box-shadow: var(--shadow-lg); border: 1px solid var(--border); }
+    .auth-box { max-width: 400px; margin: 30px auto; background: #fff; border-radius: 18px; padding: 22px; box-shadow: var(--shadow-lg); border: 1px solid var(--border); }
     .auth-tabs { display: flex; background: #f1f5f9; border-radius: 10px; padding: 4px; margin-bottom: 16px; }
     .auth-tab { flex: 1; padding: 8px; text-align: center; border: none; background: transparent; font-weight: 700; font-size: 0.88rem; border-radius: 8px; cursor: pointer; color: var(--text-muted); }
     .auth-tab.active { background: #fff; color: var(--primary-dark); box-shadow: var(--shadow); }
-    .auth-error { background: #fee2e2; color: #b91c1c; padding: 10px 12px; border-radius: 8px; font-size: 0.82rem; margin-bottom: 14px; border: 1px solid #fca5a5; line-height: 1.4; }
+    .auth-error { background: #fee2e2; color: #b91c1c; padding: 10px 12px; border-radius: 8px; font-size: 0.82rem; margin-bottom: 14px; border: 1px solid #fca5a5; line-height: 1.4; font-weight: 600; }
   </style>
 
   <!-- Firebase v10 Compat SDK -->
@@ -167,47 +165,43 @@
 
       <div id="authErrorMsg" class="auth-error hidden"></div>
 
-      <!-- Login Form -->
-      <form id="loginForm">
+      <!-- Login Form Box -->
+      <div id="loginFormBox">
         <div class="form-group">
-          <label>ایمیل مدیر یا شاطر:</label>
-          <input type="email" id="loginEmail" class="input-field" placeholder="example@mail.com" required dir="ltr">
+          <label>ایمیل یا نام کاربری:</label>
+          <input type="text" id="loginEmail" class="input-field" placeholder="example@mail.com" dir="ltr">
         </div>
         <div class="form-group">
           <label>رمز عبور:</label>
-          <input type="password" id="loginPassword" class="input-field" placeholder="******" required dir="ltr">
+          <input type="password" id="loginPassword" class="input-field" placeholder="******" dir="ltr">
         </div>
-        <button type="submit" class="btn-primary" id="loginBtn">ورود به برنامه</button>
-        
-        <div style="text-align: center; margin-top: 12px;">
-          <button type="button" onclick="forgotPassword()" style="background: none; border: none; color: var(--secondary); font-size: 0.8rem; cursor: pointer; text-decoration: underline;">فراموشی رمز عبور؟</button>
-        </div>
-      </form>
+        <button type="button" class="btn-primary" id="loginBtn" onclick="doLogin()">ورود به برنامه</button>
+      </div>
 
-      <!-- Register Form -->
-      <form id="registerForm" class="hidden">
+      <!-- Register Form Box -->
+      <div id="registerFormBox" class="hidden">
         <div class="form-group">
           <label>نام نانوایی:</label>
-          <input type="text" id="regBakeryName" class="input-field" placeholder="مثال: نانوایی برکت" required>
+          <input type="text" id="regBakeryName" class="input-field" placeholder="مثال: نانوایی برکت">
         </div>
         <div class="form-group">
           <label>قیمت پیش‌فرض هر عدد نان (تومان):</label>
-          <input type="number" id="regBreadPrice" class="input-field" placeholder="مثال: 5000" required>
+          <input type="number" id="regBreadPrice" class="input-field" placeholder="مثال: 5000" value="5000">
         </div>
         <div class="form-group">
-          <label>موجودی اولیه آرد انبار (کیسه/گونی):</label>
-          <input type="number" id="regInitialFlour" step="0.1" class="input-field" placeholder="مثال: 120" required>
+          <label>موجودی اولیه آرد انبار (کیسه):</label>
+          <input type="number" id="regInitialFlour" step="0.1" class="input-field" placeholder="مثال: 120" value="100">
         </div>
         <div class="form-group">
-          <label>ایمیل مدیر:</label>
-          <input type="email" id="regEmail" class="input-field" placeholder="owner@mail.com" required dir="ltr">
+          <label>ایمیل یا نام کاربری مدیر:</label>
+          <input type="text" id="regEmail" class="input-field" placeholder="owner@mail.com" dir="ltr">
         </div>
         <div class="form-group">
-          <label>رمز عبور:</label>
-          <input type="password" id="regPassword" class="input-field" placeholder="حداقل ۶ کاراکتر" required dir="ltr">
+          <label>رمز عبور (حداقل ۶ کاراکتر):</label>
+          <input type="password" id="regPassword" class="input-field" placeholder="******" dir="ltr">
         </div>
-        <button type="submit" class="btn-primary" id="registerBtn">ثبت نانوایی و ورود</button>
-      </form>
+        <button type="button" class="btn-primary" id="registerBtn" onclick="doRegister()">ثبت نانوایی و شروع</button>
+      </div>
     </div>
   </section>
 
@@ -230,7 +224,6 @@
 
     <!-- TAB 1: HOME (خانه) -->
     <main id="tabHome" class="container tab-content">
-      <!-- Date Navigator -->
       <div class="date-navigator">
         <button class="date-nav-btn" onclick="navigateDay(-1)" title="روز قبل">◀</button>
         <div class="date-nav-display">
@@ -240,7 +233,6 @@
         <button class="date-nav-btn" onclick="navigateDay(1)" title="روز بعد">▶</button>
       </div>
 
-      <!-- Warehouse Inventory Live Banner -->
       <div id="homeInventoryBanner" class="inventory-banner">
         <div class="inventory-info">
           <h4>موجودی زنده آرد انبار</h4>
@@ -249,7 +241,6 @@
         <button class="btn-secondary" onclick="switchTab('settings')" style="font-size: 0.78rem;">مدیریت انبار 📦</button>
       </div>
 
-      <!-- Daily Baked Flour Card -->
       <div class="card" id="ownerBakeCard">
         <div class="card-title">
           <span>🔥</span>
@@ -265,16 +256,15 @@
             <button class="btn-icon delete" id="btnDeleteDailyBake" title="حذف آرد پخت">🗑️</button>
           </div>
         </div>
-        <form id="recordBakeForm">
+        <div>
           <div class="form-group" style="margin-bottom: 8px;">
             <label id="bakeInputLabel" for="bakeAmountInput">تعداد کیسه آرد پخت شده (گونی):</label>
-            <input type="number" id="bakeAmountInput" step="0.1" min="0.1" class="input-field" placeholder="مثال: 6 یا 5.5" required>
+            <input type="number" id="bakeAmountInput" step="0.1" min="0.1" class="input-field" placeholder="مثال: 6 یا 5.5">
           </div>
-          <button type="submit" class="btn-primary" id="btnSubmitBake">ثبت آرد پخت این روز</button>
-        </form>
+          <button type="button" class="btn-primary" id="btnSubmitBake" onclick="submitDailyBake()">ثبت آرد پخت این روز</button>
+        </div>
       </div>
 
-      <!-- Daily Summary Cards -->
       <div class="kpi-grid">
         <div class="kpi-card">
           <span class="kpi-label">مجموع نان تحویلی:</span>
@@ -294,13 +284,11 @@
         </div>
       </div>
 
-      <!-- Share Report Button -->
       <button class="btn-secondary" onclick="shareDailyReport()" style="width: 100%; margin-bottom: 14px; padding: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px;">
         <span>📲</span>
         <span>ارسال گزارش روز به ایتا / روبیکا / واتساپ</span>
       </button>
 
-      <!-- Today's Village List -->
       <div class="card">
         <div class="card-title">
           <span>🏘️</span>
@@ -319,7 +307,7 @@
           <span>📝</span>
           <span>ثبت تحویل نان به روستا</span>
         </div>
-        <form id="recordSaleForm">
+        <div>
           <div class="form-group">
             <label>تاریخ تحویل (شمسی):</label>
             <div class="shamsi-date-row">
@@ -330,11 +318,11 @@
           </div>
           <div class="form-group">
             <label for="saleVillage">نام روستا یا مشتری:</label>
-            <input type="text" id="saleVillage" class="input-field" placeholder="مثال: روستای علی‌آباد" required>
+            <input type="text" id="saleVillage" class="input-field" placeholder="مثال: روستای علی‌آباد">
           </div>
           <div class="form-group">
             <label for="saleBreadCount">تعداد قرص نان:</label>
-            <input type="number" id="saleBreadCount" min="1" class="input-field" placeholder="مثال: 350" required>
+            <input type="number" id="saleBreadCount" min="1" class="input-field" placeholder="مثال: 350">
           </div>
           <div class="form-group">
             <label for="saleBagCount">تعداد کیسه نایلون (۵,۰۰۰ تومان):</label>
@@ -342,10 +330,9 @@
           </div>
           <div class="form-group">
             <label for="saleUnitPrice">قیمت هر عدد نان (تومان):</label>
-            <input type="number" id="saleUnitPrice" class="input-field" placeholder="مثال: 5000" required>
+            <input type="number" id="saleUnitPrice" class="input-field" placeholder="مثال: 5000">
           </div>
 
-          <!-- Live Calc Preview -->
           <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 12px; font-size: 0.82rem;">
             <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
               <span>مبلغ نان:</span>
@@ -361,8 +348,8 @@
             </div>
           </div>
 
-          <button type="submit" class="btn-primary" id="btnSubmitSale">ثبت تحویل نان</button>
-        </form>
+          <button type="button" class="btn-primary" id="btnSubmitSale" onclick="submitSaleRecord()">ثبت تحویل نان</button>
+        </div>
       </div>
     </main>
 
@@ -402,10 +389,10 @@
           <span>📒</span>
           <span>ثبت کسری / طلب نان روستا</span>
         </div>
-        <form id="recordDebtForm">
+        <div>
           <div class="form-group">
             <label for="debtVillage">نام روستا:</label>
-            <input type="text" id="debtVillage" class="input-field" placeholder="مثال: روستای علی‌آباد" required>
+            <input type="text" id="debtVillage" class="input-field" placeholder="مثال: روستای علی‌آباد">
           </div>
           <div class="form-group">
             <label for="debtType">وضعیت نان:</label>
@@ -416,10 +403,10 @@
           </div>
           <div class="form-group">
             <label for="debtBreadCount">تعداد نان:</label>
-            <input type="number" id="debtBreadCount" min="1" class="input-field" placeholder="مثال: 50" required>
+            <input type="number" id="debtBreadCount" min="1" class="input-field" placeholder="مثال: 50">
           </div>
-          <button type="submit" class="btn-primary" id="btnSubmitDebt">ثبت در دفتر کسری/طلب</button>
-        </form>
+          <button type="button" class="btn-primary" id="btnSubmitDebt" onclick="submitDebtRecord()">ثبت در دفتر کسری/طلب</button>
+        </div>
       </div>
 
       <div class="card">
@@ -428,21 +415,20 @@
           <span>حساب جاری و مانده نان روستاها</span>
         </div>
         <div id="debtSummaryList">
-          <p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 12px;">هیچ حساب کسری یا طلبی ثبت نشده است.</p>
+          <p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 12px;">تمام حساب‌ها تسویه و صفر است.</p>
         </div>
       </div>
     </main>
 
     <!-- TAB 5: SETTINGS (تنظیمات) -->
     <main id="tabSettings" class="container tab-content hidden">
-      <!-- Flour Warehouse Management Card -->
       <div class="card">
         <div class="card-title">
           <span>📦</span>
           <span>مدیریت انبار و ورود آرد جدید</span>
         </div>
 
-        <form id="receiveFlourForm" style="margin-bottom: 14px;">
+        <div style="margin-bottom: 14px;">
           <div class="form-group">
             <label>تاریخ ورود بار به انبار (شمسی):</label>
             <div class="shamsi-date-row">
@@ -453,29 +439,27 @@
           </div>
           <div class="form-group">
             <label for="receiveFlourAmount">تعداد کیسه آرد تحویلی جدید (گونی):</label>
-            <input type="number" id="receiveFlourAmount" step="0.1" min="0.1" class="input-field" placeholder="مثال: 100" required>
+            <input type="number" id="receiveFlourAmount" step="0.1" min="0.1" class="input-field" placeholder="مثال: 100">
           </div>
-          <button type="submit" class="btn-primary" id="btnReceiveFlour">ثبت بار جدید آرد در انبار</button>
-        </form>
+          <button type="button" class="btn-primary" id="btnReceiveFlour" onclick="submitReceiveFlour()">ثبت بار جدید آرد در انبار</button>
+        </div>
 
         <div style="border-top: 1px dashed var(--border); padding-top: 12px; margin-bottom: 12px;">
-          <h4 style="font-size: 0.85rem; margin-bottom: 8px;">تاریخچه بارهای ورودی آرد (با امکان ویرایش و حذف):</h4>
+          <h4 style="font-size: 0.85rem; margin-bottom: 8px;">تاریخچه بارهای ورودی آرد:</h4>
           <div id="flourHistoryList">
             <p style="text-align: center; color: var(--text-muted); font-size: 0.8rem;">باری ثبت نشده است.</p>
           </div>
         </div>
 
-        <!-- Initial Base Inventory Calibration -->
         <div style="border-top: 1px dashed var(--border); padding-top: 12px;">
           <div class="form-group">
-            <label for="settingInitialFlour">تنظیم/اصلاح موجودی پایه آرد (گونی):</label>
+            <label for="settingInitialFlour">تنظیم موجودی پایه آرد (گونی):</label>
             <input type="number" id="settingInitialFlour" step="0.1" class="input-field" placeholder="مثال: 120">
           </div>
-          <button type="button" class="btn-secondary" onclick="updateInitialFlour()" style="width: 100%; font-weight: 800;">بروزرسانی موجودی اولیه انبار</button>
+          <button type="button" class="btn-secondary" onclick="updateInitialFlour()" style="width: 100%; font-weight: 800;">بروزرسانی موجودی اولیه</button>
         </div>
       </div>
 
-      <!-- Bread Price Settings -->
       <div class="card">
         <div class="card-title">
           <span>⚙️</span>
@@ -488,23 +472,22 @@
         <button type="button" class="btn-primary" onclick="saveBreadPriceSettings()">ذخیره قیمت پیش‌فرض نان</button>
       </div>
 
-      <!-- Worker Account Management (Owner Only) -->
       <div class="card" id="workerManagementCard">
         <div class="card-title">
           <span>👥</span>
           <span>ساخت حساب شاطر / کارگر (مشاهده فقط)</span>
         </div>
-        <form id="createWorkerForm">
+        <div>
           <div class="form-group">
-            <label for="workerEmail">ایمیل شاطر:</label>
-            <input type="email" id="workerEmail" class="input-field" placeholder="worker@mail.com" required dir="ltr">
+            <label for="workerEmail">ایمیل یا نام کاربری شاطر:</label>
+            <input type="text" id="workerEmail" class="input-field" placeholder="worker@mail.com" dir="ltr">
           </div>
           <div class="form-group">
             <label for="workerPassword">رمز عبور شاطر:</label>
-            <input type="password" id="workerPassword" class="input-field" placeholder="حداقل ۶ کاراکتر" required dir="ltr">
+            <input type="password" id="workerPassword" class="input-field" placeholder="حداقل ۶ کاراکتر" dir="ltr">
           </div>
-          <button type="submit" class="btn-secondary" style="width: 100%; font-weight: 800;">ایجاد حساب شاطر</button>
-        </form>
+          <button type="button" class="btn-secondary" onclick="submitCreateWorker()" style="width: 100%; font-weight: 800;">ایجاد حساب شاطر</button>
+        </div>
       </div>
     </main>
 
@@ -540,48 +523,46 @@
         <h3>ویرایش تحویل نان روستا</h3>
         <button type="button" class="btn-close" onclick="closeEditModal()">✕</button>
       </div>
-      <form id="editSaleForm">
+      <div>
         <input type="hidden" id="editEntryId">
         <div class="form-group">
           <label for="editVillage">نام روستا:</label>
-          <input type="text" id="editVillage" class="input-field" required>
+          <input type="text" id="editVillage" class="input-field">
         </div>
         <div class="form-group">
           <label for="editBread">تعداد نان:</label>
-          <input type="number" id="editBread" min="1" class="input-field" required>
+          <input type="number" id="editBread" min="1" class="input-field">
         </div>
         <div class="form-group">
           <label for="editBags">تعداد نایلون (۵,۰۰۰ تومان):</label>
-          <input type="number" id="editBags" min="0" class="input-field" required>
+          <input type="number" id="editBags" min="0" class="input-field">
         </div>
         <div class="form-group">
           <label for="editUnitPrice">قیمت هر عدد نان (تومان):</label>
-          <input type="number" id="editUnitPrice" class="input-field" required>
+          <input type="number" id="editUnitPrice" class="input-field">
         </div>
         <div class="modal-actions">
           <button type="button" class="btn-secondary" onclick="closeEditModal()">انصراف</button>
-          <button type="submit" class="btn-primary">ذخیره تغییرات</button>
+          <button type="button" class="btn-primary" onclick="submitEditSale()">ذخیره تغییرات</button>
         </div>
-      </form>
+      </div>
     </div>
   </div>
 
-  <!-- MODAL: EDIT FLOUR (پخت روزانه یا بار ورودی انبار) -->
+  <!-- MODAL: EDIT FLOUR -->
   <div id="editFlourModal" class="modal-overlay hidden">
     <div class="modal-card">
       <div class="modal-header">
         <h3 id="editFlourModalTitle">ویرایش آرد</h3>
         <button type="button" class="btn-close" onclick="closeEditFlourModal()">✕</button>
       </div>
-      <form id="editFlourForm">
+      <div>
         <input type="hidden" id="editFlourId">
         <input type="hidden" id="editFlourType">
-
         <div class="form-group">
           <label id="editFlourAmountLabel" for="editFlourAmount">تعداد کیسه آرد (گونی):</label>
-          <input type="number" id="editFlourAmount" step="0.1" min="0.1" required class="input-field" placeholder="مثال: 5.5">
+          <input type="number" id="editFlourAmount" step="0.1" min="0.1" class="input-field" placeholder="مثال: 5.5">
         </div>
-
         <div class="form-group">
           <label>تاریخ شمسی:</label>
           <div class="shamsi-date-row">
@@ -590,16 +571,15 @@
             <select id="editFlourYear" class="input-field date-select"></select>
           </div>
         </div>
-
         <div class="modal-actions">
           <button type="button" class="btn-secondary" onclick="closeEditFlourModal()">انصراف</button>
-          <button type="submit" class="btn-primary" id="btnSaveFlourEdit">ذخیره تغییرات آرد</button>
+          <button type="button" class="btn-primary" onclick="submitEditFlour()">ذخیره تغییرات آرد</button>
         </div>
-      </form>
+      </div>
     </div>
   </div>
 
-  <!-- MODAL: CUSTOM CONFIRM DELETE -->
+  <!-- MODAL: CONFIRM DELETE -->
   <div id="confirmDeleteModal" class="modal-overlay hidden">
     <div class="modal-card" style="text-align: center;">
       <span style="font-size: 38px;">⚠️</span>
@@ -607,7 +587,7 @@
       <p id="confirmDeleteText" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px;">آیا از حذف این مورد اطمینان دارید؟</p>
       <div class="modal-actions" style="justify-content: center;">
         <button type="button" class="btn-secondary" onclick="closeConfirmDeleteModal()">انصراف</button>
-        <button type="button" class="btn-danger-outline" style="padding: 8px 18px; font-size: 0.9rem;" id="btnConfirmDeleteExec">بله، حذف شود</button>
+        <button type="button" class="btn-danger-outline" style="padding: 8px 18px; font-size: 0.9rem;" onclick="executeDeleteEntry()">بله، حذف شود</button>
       </div>
     </div>
   </div>
