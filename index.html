@@ -120,6 +120,7 @@
     .entry-actions { display: flex; gap: 6px; align-items: center; }
 
     .tag-unpaid { display: inline-block; background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; font-weight: 700; width: fit-content; margin-top: 3px; }
+    .tag-settle { display: inline-block; background: #dcfce7; color: #15803d; border: 1px solid #86efac; font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; font-weight: 700; width: fit-content; }
 
     .flour-history-item { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
     .flour-history-amount { font-weight: 800; color: #b45309; font-size: 0.95rem; }
@@ -275,7 +276,7 @@
           <span class="kpi-value" id="kpiTotalBread">۰ عدد</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">نان کارت کشیده نشده (مانده):</span>
+          <span class="kpi-label">نان کارت نکشیده (مانده):</span>
           <span class="kpi-value debt" id="kpiTotalUnpaidBread">۰ عدد</span>
         </div>
         <div class="kpi-card">
@@ -405,7 +406,7 @@
       </div>
     </main>
 
-    <!-- TAB 4: DEBT LEDGER (دفتر بدهی نان به تفکیک روستا) -->
+    <!-- TAB 4: DEBT LEDGER (دفتر بدهی نان به تفکیک روستا + ویرایش و حذف) -->
     <main id="tabDebt" class="container tab-content hidden">
       <div class="card" id="ownerDebtFormCard">
         <div class="card-title">
@@ -432,6 +433,7 @@
         </div>
       </div>
 
+      <!-- Aggregated Balances -->
       <div class="card">
         <div class="card-title">
           <span>⚖️</span>
@@ -439,6 +441,17 @@
         </div>
         <div id="debtSummaryList">
           <p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 12px;">هیچ بدهی نانی ثبت نشده است و حساب‌ها صاف است.</p>
+        </div>
+      </div>
+
+      <!-- Detailed Debt Log with EDIT & DELETE -->
+      <div class="card">
+        <div class="card-title">
+          <span>📝</span>
+          <span>ریز ثبت‌های دفتر بدهی (با امکان ویرایش و حذف)</span>
+        </div>
+        <div id="debtHistoryList">
+          <p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 12px;">رکوردی ثبت نشده است.</p>
         </div>
       </div>
     </main>
@@ -573,6 +586,47 @@
         <div class="modal-actions">
           <button type="button" class="btn-secondary" onclick="closeEditModal()">انصراف</button>
           <button type="button" class="btn-primary" onclick="submitEditSale()">ذخیره تغییرات</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT DEBT (ویرایش رکورد بدهی/کسری) -->
+  <div id="editDebtModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>ویرایش رکورد بدهی / طلب</h3>
+        <button type="button" class="btn-close" onclick="closeEditDebtModal()">✕</button>
+      </div>
+      <div>
+        <input type="hidden" id="editDebtId">
+        <div class="form-group">
+          <label for="editDebtVillage">نام روستا:</label>
+          <input type="text" id="editDebtVillage" class="input-field">
+        </div>
+        <div class="form-group">
+          <label for="editDebtType">وضعیت رکورد:</label>
+          <select id="editDebtType" class="input-field">
+            <option value="credit">نان مانده / کارت کشیده نشده (روستا بدهکار است 🔺)</option>
+            <option value="owe">نان کمتر داده شده (نانوایی بدهکار است 🔻)</option>
+            <option value="settle">کارت کشیده شد / تسویه شده ✅</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="editDebtBread">تعداد نان:</label>
+          <input type="number" id="editDebtBread" min="0" class="input-field">
+        </div>
+        <div class="form-group">
+          <label>تاریخ شمسی:</label>
+          <div class="shamsi-date-row">
+            <select id="editDebtDay" class="input-field date-select"></select>
+            <select id="editDebtMonth" class="input-field date-select"></select>
+            <select id="editDebtYear" class="input-field date-select"></select>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" onclick="closeEditDebtModal()">انصراف</button>
+          <button type="button" class="btn-primary" onclick="submitEditDebt()">ذخیره تغییرات بدهی</button>
         </div>
       </div>
     </div>
