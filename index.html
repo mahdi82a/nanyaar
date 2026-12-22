@@ -51,7 +51,6 @@
       flex-direction: column;
     }
 
-    /* Top App Header */
     header {
       background: linear-gradient(135deg, var(--primary-dark), var(--primary));
       color: white;
@@ -120,7 +119,6 @@
       background: #facc15;
     }
 
-    /* Main Container */
     .app-main {
       flex: 1;
       max-width: 600px;
@@ -143,7 +141,6 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Card System */
     .card {
       background: var(--surface);
       border-radius: var(--radius-lg);
@@ -171,7 +168,6 @@
       color: var(--text);
     }
 
-    /* Forms */
     .form-group {
       margin-bottom: 10px;
     }
@@ -229,26 +225,10 @@
       transform: scale(0.98);
     }
 
-    .btn-primary {
-      background: var(--primary);
-      color: white;
-    }
-
-    .btn-secondary {
-      background: var(--secondary);
-      color: white;
-    }
-
-    .btn-info {
-      background: var(--info);
-      color: white;
-    }
-
-    .btn-outline {
-      background: white;
-      border: 1.5px solid #cbd5e1;
-      color: #334155;
-    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-secondary { background: var(--secondary); color: white; }
+    .btn-info { background: var(--info); color: white; }
+    .btn-outline { background: white; border: 1.5px solid #cbd5e1; color: #334155; }
 
     .btn-sm {
       padding: 5px 10px;
@@ -259,7 +239,6 @@
       font-weight: 600;
     }
 
-    /* KPI Grid */
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -277,7 +256,6 @@
 
     .kpi-card.warning { border-right-color: var(--secondary); }
     .kpi-card.info { border-right-color: var(--info); }
-    .kpi-card.danger { border-right-color: var(--danger); }
 
     .kpi-label {
       font-size: 0.75rem;
@@ -297,7 +275,6 @@
       color: var(--text-muted);
     }
 
-    /* Date Navigation Bar */
     .date-nav-bar {
       background: #ecfdf5;
       border: 1.5px solid #a7f3d0;
@@ -337,7 +314,6 @@
       color: var(--text-muted);
     }
 
-    /* Calc Preview */
     .calc-box {
       background: #f8fafc;
       border: 1px dashed #cbd5e1;
@@ -365,7 +341,6 @@
       margin-top: 2px;
     }
 
-    /* List Items */
     .item-card {
       background: white;
       border: 1px solid var(--border);
@@ -399,7 +374,6 @@
     .badge-credit { background: #fef3c7; color: #92400e; }
     .badge-settled { background: #f1f5f9; color: #475569; }
 
-    /* Bottom App Bar Navigation */
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -442,7 +416,6 @@
       font-weight: 700;
     }
 
-    /* In-App Custom Delete Modal */
     .modal-backdrop {
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
@@ -469,7 +442,6 @@
       box-shadow: var(--shadow-md);
     }
 
-    /* Auth Screens */
     .auth-card {
       max-width: 400px;
       margin: 20px auto;
@@ -601,10 +573,10 @@
       </form>
     </div>
 
-    <!-- Main Dashboard Application (Visible when logged in) -->
+    <!-- Main Dashboard Application -->
     <div id="dashboardScreen" style="display: none;">
 
-      <!-- ================= TAB 1: خانه (HOME) ================= -->
+      <!-- ================= TAB 1: خانه (HOME & INVENTORY) ================= -->
       <div id="tabContent_home" class="tab-content active">
 
         <!-- Inventory Status Card -->
@@ -618,40 +590,82 @@
             </span>
           </div>
 
-          <div style="display: flex; justify-content: space-between; align-items: baseline;">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px;">
             <span style="font-size: 0.88rem; color: var(--text-muted); font-weight: 600;">موجودی فعلی در انبار:</span>
             <div>
               <span style="font-size: 1.8rem; font-weight: 900; color: var(--secondary);" id="statRemainingFlour">۰</span>
               <span style="font-size: 0.85rem; font-weight: 600;">گونی</span>
             </div>
           </div>
+
+          <!-- Inventory Breakdown Details -->
+          <div style="background: #f8fafc; border-radius: 8px; padding: 8px 10px; font-size: 0.78rem; color: #475569; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; border: 1px solid #e2e8f0;">
+            <span>موجودی اولیه: <strong id="statInitialFlour">۰</strong> گونی</span>
+            <span>کل ورودی: <strong id="statTotalReceived" style="color:var(--info);">۰</strong> گونی</span>
+            <span>کل پخت: <strong id="statTotalBaked" style="color:var(--danger);">۰</strong> گونی</span>
+          </div>
+
+          <!-- Button for Calibration / Initial Inventory -->
+          <div class="owner-feature" style="margin-top: 10px;">
+            <button class="btn btn-outline" style="font-size: 0.82rem; padding: 7px 12px;" onclick="promptSetInitialFlour()">
+              ✏️ تنظیم یا اصلاح موجودی اولیه انبار
+            </button>
+          </div>
         </div>
 
-        <!-- Flour Operations (Owner Only) -->
-        <div class="card owner-feature">
+        <!-- NEW: Receive Flour with Shamsi Date Card (Owner Only) -->
+        <div class="card owner-feature" style="border-right: 4px solid var(--info);">
           <div class="card-header">
             <div class="card-title">
-              <span>⚙️</span> عملیات پخت و ورود آرد
+              <span>🚚</span> ثبت ورود آرد جدید به انبار (حواله / خرید)
             </div>
           </div>
 
-          <div class="form-row">
-            <form onsubmit="handleBakeFlour(event)" style="flex:1;">
-              <div class="form-group">
-                <label>پخت آرد (گونی)</label>
-                <input type="number" step="0.1" id="bakeFlourInput" class="input-field" placeholder="مثال: ۴.۵" required>
-              </div>
-              <button type="submit" class="btn btn-secondary">ثبت پخت</button>
-            </form>
+          <form onsubmit="handleReceiveFlourWithShamsi(event)">
+            <div class="form-group">
+              <label>تعداد گونی آرد تحویل گرفته شده</label>
+              <input type="number" step="0.1" id="recFlourAmount" class="input-field" placeholder="مثال: ۴۰ یا ۲۵.۵" required>
+            </div>
 
-            <form onsubmit="handleReceiveFlour(event)" style="flex:1;">
-              <div class="form-group">
-                <label>ورود آرد (گونی)</label>
-                <input type="number" step="0.1" id="receiveFlourInput" class="input-field" placeholder="مثال: ۴۰" required>
+            <!-- 100% Shamsi Date Selector for Delivery -->
+            <div class="form-group">
+              <label>تاریخ ورود آرد (شمسی)</label>
+              <div style="display: flex; gap: 6px;">
+                <select id="recShamsiDay" class="input-field" style="flex:1; padding: 8px; font-weight: 700;"></select>
+                <select id="recShamsiMonth" class="input-field" style="flex:1.5; padding: 8px; font-weight: 700;"></select>
+                <select id="recShamsiYear" class="input-field" style="flex:1.2; padding: 8px; font-weight: 700;"></select>
               </div>
-              <button type="submit" class="btn btn-info">ثبت ورود</button>
-            </form>
+            </div>
+
+            <button type="submit" class="btn btn-info" id="btnSubmitRecFlour">
+              ➕ ثبت ورود و افزایش موجودی انبار
+            </button>
+          </form>
+
+          <!-- Recent Deliveries List -->
+          <div style="margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 8px;">
+            <div style="font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 6px;">تاریخچه ورودهای اخیر آرد:</div>
+            <div id="recentFlourReceiptsList">
+              <div style="text-align:center; padding: 6px; color:#94a3b8; font-size:0.78rem;">موردی ثبت نشده است.</div>
+            </div>
           </div>
+        </div>
+
+        <!-- Bake Flour Card (Owner Only) -->
+        <div class="card owner-feature">
+          <div class="card-header">
+            <div class="card-title">
+              <span>🔥</span> ثبت پخت روزانه آرد
+            </div>
+          </div>
+
+          <form onsubmit="handleBakeFlour(event)">
+            <div class="form-group">
+              <label>تعداد گونی آرد پخت شده (تاریخ امروز)</label>
+              <input type="number" step="0.1" id="bakeFlourInput" class="input-field" placeholder="مثال: ۴.۵" required>
+            </div>
+            <button type="submit" class="btn btn-secondary">ثبت پخت و کسر از انبار</button>
+          </form>
         </div>
 
         <!-- Bread Unit Price Card (Owner Only) -->
@@ -666,7 +680,7 @@
             <div style="display: flex; gap: 8px; align-items: flex-end;">
               <div class="form-group" style="flex: 1; margin-bottom: 0;">
                 <label>قیمت هر عدد نان (تومان)</label>
-                <input type="number" id="bakeryBreadPriceInput" class="input-field" placeholder="مثال: ۳۰۰۰" required oninput="calcSalePreview()">
+                <input type="number" id="bakeryBreadPriceInput" class="input-field" placeholder="مثال: ۱۷۰۰" required oninput="calcSalePreview()">
               </div>
               <button type="submit" class="btn btn-primary" id="btnSaveBreadPrice" style="width: auto; padding: 10px 18px;">ذخیره قیمت</button>
             </div>
@@ -688,9 +702,8 @@
 
       </div>
 
-      <!-- ================= TAB 2: ثبت توزیع نان (RECORD SALE) ================= -->
+      <!-- ================= TAB 2: ثبت توزیع نان ================= -->
       <div id="tabContent_sale" class="tab-content">
-
         <div class="card owner-feature">
           <div class="card-header">
             <div class="card-title">
@@ -744,9 +757,8 @@
         </div>
 
         <div class="card" style="text-align: center; padding: 12px; font-size: 0.82rem; color: var(--text-muted);">
-          💡 پس از ثبت، اطلاعات به صورت خودکار در تب گزارشات ذخیره و محاسبه می‌شود.
+          💡 اطلاعات پس از ثبت، مستقیماً در تب گزارشات با تاریخ انتخابی ذخیره می‌شوند.
         </div>
-
       </div>
 
       <!-- ================= TAB 3: گزارشات (REPORTS) ================= -->
@@ -812,10 +824,10 @@
 
       </div>
 
-      <!-- ================= TAB 4: دفتر بدهی و طلب (DEBTS & CREDITS) ================= -->
+      <!-- ================= TAB 4: دفتر بدهی و طلب ================= -->
       <div id="tabContent_debts" class="tab-content">
 
-        <!-- Record Debt / Credit Form (Owner Only) -->
+        <!-- Record Debt Form -->
         <div class="card owner-feature">
           <div class="card-header">
             <div class="card-title">
@@ -865,10 +877,10 @@
 
       </div>
 
-      <!-- ================= TAB 5: تنظیمات و شاگرد (SETTINGS) ================= -->
+      <!-- ================= TAB 5: تنظیمات ================= -->
       <div id="tabContent_settings" class="tab-content">
 
-        <!-- Worker Account Creator (Owner Only) -->
+        <!-- Worker Account Creator -->
         <div class="card owner-feature">
           <div class="card-header">
             <div class="card-title">
@@ -911,7 +923,7 @@
     </div>
   </main>
 
-  <!-- Modern Bottom App Bar Navigation (Visible when logged in) -->
+  <!-- Modern Bottom App Bar Navigation -->
   <nav class="bottom-nav" id="mainBottomNav" style="display: none;">
     <div class="nav-item active" id="navItem_home" onclick="switchMainTab('home')">
       <div class="nav-icon">🏠</div>
