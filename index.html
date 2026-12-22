@@ -93,8 +93,9 @@
     .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
     .kpi-card { background: #fff; border-radius: var(--radius); padding: 12px; border: 1px solid var(--border); box-shadow: var(--shadow); display: flex; flex-direction: column; justify-content: space-between; }
     .kpi-label { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 4px; }
-    .kpi-value { font-size: 1.15rem; font-weight: 800; color: var(--text); }
+    .kpi-value { font-size: 1.12rem; font-weight: 800; color: var(--text); }
     .kpi-value.money { color: var(--success); }
+    .kpi-value.debt { color: var(--danger); }
 
     .form-group { margin-bottom: 12px; }
     .form-group label { display: block; font-size: 0.82rem; font-weight: 700; margin-bottom: 5px; color: var(--text); }
@@ -105,18 +106,20 @@
     .btn-primary:active { transform: scale(0.98); }
     .btn-secondary { padding: 8px 14px; background: #e2e8f0; color: #334155; border: none; border-radius: 8px; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
     .btn-danger-outline { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; padding: 6px 12px; border-radius: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
-    .btn-success-sm { background: #dcfce7; color: #15803d; border: 1px solid #86efac; padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 800; cursor: pointer; }
+    .btn-success-sm { background: #dcfce7; color: #15803d; border: 1px solid #86efac; padding: 5px 12px; border-radius: 8px; font-size: 0.8rem; font-weight: 800; cursor: pointer; }
     .btn-icon { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border); background: #f8fafc; font-size: 0.9rem; display: flex; align-items: center; justify-content: center; cursor: pointer; }
     .btn-icon.edit { background: #fef3c7; color: #b45309; border-color: #fde68a; }
     .btn-icon.delete { background: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
 
     .entry-item { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; box-shadow: var(--shadow); }
     .entry-item.bake-item { background: #fffbeb; border-color: #fde68a; }
-    .entry-info { display: flex; flex-direction: column; gap: 3px; }
+    .entry-info { display: flex; flex-direction: column; gap: 3px; flex: 1; }
     .entry-title { font-weight: 800; font-size: 0.95rem; color: var(--text); }
-    .entry-details { font-size: 0.78rem; color: var(--text-muted); }
+    .entry-details { font-size: 0.78rem; color: var(--text-muted); line-height: 1.4; }
     .entry-money { font-weight: 800; font-size: 0.88rem; color: var(--success); }
     .entry-actions { display: flex; gap: 6px; align-items: center; }
+
+    .tag-unpaid { display: inline-block; background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; font-weight: 700; width: fit-content; margin-top: 3px; }
 
     .flour-history-item { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
     .flour-history-amount { font-weight: 800; color: #b45309; font-size: 0.95rem; }
@@ -265,21 +268,22 @@
         </div>
       </div>
 
+      <!-- KPIs -->
       <div class="kpi-grid">
         <div class="kpi-card">
           <span class="kpi-label">مجموع نان تحویلی:</span>
           <span class="kpi-value" id="kpiTotalBread">۰ عدد</span>
         </div>
         <div class="kpi-card">
+          <span class="kpi-label">نان کارت کشیده نشده (مانده):</span>
+          <span class="kpi-value debt" id="kpiTotalUnpaidBread">۰ عدد</span>
+        </div>
+        <div class="kpi-card">
           <span class="kpi-label">مجموع نایلون (۵,۰۰۰ ت):</span>
           <span class="kpi-value" id="kpiTotalBags">۰ عدد</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">بازدهی (نان در هر کیسه):</span>
-          <span class="kpi-value" id="kpiEfficiency">۰ عدد</span>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">جمع کل دریافتی پوز:</span>
+          <span class="kpi-label">جمع کل واریزی پوز:</span>
           <span class="kpi-value money" id="kpiTotalMoney">۰ تومان</span>
         </div>
       </div>
@@ -300,7 +304,7 @@
       </div>
     </main>
 
-    <!-- TAB 2: RECORD BREAD (ثبت نان) -->
+    <!-- TAB 2: RECORD BREAD (ثبت تحویل نان با تفکیک کارتخوان و مانده) -->
     <main id="tabRecord" class="container tab-content hidden">
       <div class="card">
         <div class="card-title">
@@ -316,39 +320,58 @@
               <select id="saleYear" class="input-field date-select"></select>
             </div>
           </div>
+
           <div class="form-group">
             <label for="saleVillage">نام روستا یا مشتری:</label>
             <input type="text" id="saleVillage" class="input-field" placeholder="مثال: روستای علی‌آباد">
           </div>
-          <div class="form-group">
-            <label for="saleBreadCount">تعداد قرص نان:</label>
-            <input type="number" id="saleBreadCount" min="1" class="input-field" placeholder="مثال: 350">
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <div class="form-group">
+              <label for="salePaidBread" style="color: var(--success);">💳 نان کارت کشیده شده:</label>
+              <input type="number" id="salePaidBread" min="0" class="input-field" placeholder="مثال: 100" style="border-color: #86efac; font-weight: 800;">
+            </div>
+            <div class="form-group">
+              <label for="saleUnpaidBread" style="color: var(--danger);">⏳ نان مانده (کارت نکشیده):</label>
+              <input type="number" id="saleUnpaidBread" min="0" class="input-field" placeholder="مثال: 100" style="border-color: #fca5a5; font-weight: 800;">
+            </div>
           </div>
+
           <div class="form-group">
             <label for="saleBagCount">تعداد کیسه نایلون (۵,۰۰۰ تومان):</label>
             <input type="number" id="saleBagCount" min="0" class="input-field" value="0">
           </div>
+
           <div class="form-group">
             <label for="saleUnitPrice">قیمت هر عدد نان (تومان):</label>
             <input type="number" id="saleUnitPrice" class="input-field" placeholder="مثال: 5000">
           </div>
 
-          <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 12px; font-size: 0.82rem;">
-            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-              <span>مبلغ نان:</span>
+          <!-- Live Calc Preview -->
+          <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px; font-size: 0.84rem;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+              <span>مجموع کل نان تحویلی:</span>
+              <strong id="calcTotalDeliveredBread" style="font-size: 0.95rem;">۰ عدد</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 5px; color: var(--danger);">
+              <span>ثبت در دفتر بدهی (نان مانده):</span>
+              <strong id="calcUnpaidDebtNotice">۰ نان</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+              <span>مبلغ نان کارت کشیده شده:</span>
               <strong id="calcBreadMoney">۰ تومان</strong>
             </div>
-            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
               <span>مبلغ نایلون:</span>
               <strong id="calcNylonMoney">۰ تومان</strong>
             </div>
-            <div style="display: flex; justify-content: space-between; border-top: 1px dashed var(--border); padding-top: 4px; color: var(--success); font-weight: 800;">
-              <span>مبلغ کل کارتخوان:</span>
+            <div style="display: flex; justify-content: space-between; border-top: 1px dashed var(--border); padding-top: 6px; color: var(--success); font-weight: 800; font-size: 0.95rem;">
+              <span>مبلغ نهایی دستگاه کارتخوان:</span>
               <strong id="calcTotalMoney">۰ تومان</strong>
             </div>
           </div>
 
-          <button type="button" class="btn-primary" id="btnSubmitSale" onclick="submitSaleRecord()">ثبت تحویل نان</button>
+          <button type="button" class="btn-primary" id="btnSubmitSale" onclick="submitSaleRecord()">ثبت تحویل نان و ثبت بدهی خودکار</button>
         </div>
       </div>
     </main>
@@ -358,7 +381,7 @@
       <div class="card">
         <div class="card-title">
           <span>📊</span>
-          <span>مشاهده و فیلتر گزارش به تفکیک روز</span>
+          <span>مشاهده گزارش به تفکیک روز</span>
         </div>
         <div class="form-group">
           <label>انتخاب تاریخ شمسی:</label>
@@ -382,12 +405,12 @@
       </div>
     </main>
 
-    <!-- TAB 4: DEBT & CREDIT LEDGER (دفتر بدهی/کسری نان) -->
+    <!-- TAB 4: DEBT LEDGER (دفتر بدهی نان به تفکیک روستا) -->
     <main id="tabDebt" class="container tab-content hidden">
       <div class="card" id="ownerDebtFormCard">
         <div class="card-title">
           <span>📒</span>
-          <span>ثبت کسری / طلب نان روستا</span>
+          <span>ثبت دستی کسری / طلب نان</span>
         </div>
         <div>
           <div class="form-group">
@@ -397,25 +420,25 @@
           <div class="form-group">
             <label for="debtType">وضعیت نان:</label>
             <select id="debtType" class="input-field">
-              <option value="owe">نان کمتر داده شد (نانوایی بدهکار است 🔻)</option>
-              <option value="credit">نان اضافه داده شد (روستا بدهکار است 🔺)</option>
+              <option value="credit">نان مانده / کارت کشیده نشده (روستا بدهکار است 🔺)</option>
+              <option value="owe">نان کمتر داده شده (نانوایی بدهکار است 🔻)</option>
             </select>
           </div>
           <div class="form-group">
             <label for="debtBreadCount">تعداد نان:</label>
             <input type="number" id="debtBreadCount" min="1" class="input-field" placeholder="مثال: 50">
           </div>
-          <button type="button" class="btn-primary" id="btnSubmitDebt" onclick="submitDebtRecord()">ثبت در دفتر کسری/طلب</button>
+          <button type="button" class="btn-primary" id="btnSubmitDebt" onclick="submitDebtRecord()">ثبت در دفتر بدهی</button>
         </div>
       </div>
 
       <div class="card">
         <div class="card-title">
           <span>⚖️</span>
-          <span>حساب جاری و مانده نان روستاها</span>
+          <span>مانده بدهی نان روستاها (کارت‌های کشیده نشده)</span>
         </div>
         <div id="debtSummaryList">
-          <p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 12px;">تمام حساب‌ها تسویه و صفر است.</p>
+          <p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 12px;">هیچ بدهی نانی ثبت نشده است و حساب‌ها صاف است.</p>
         </div>
       </div>
     </main>
@@ -507,7 +530,7 @@
       </button>
       <button class="nav-item" onclick="switchTab('debt')" id="navDebt">
         <span class="nav-icon">📒</span>
-        <span>دفتر کسری</span>
+        <span>دفتر بدهی</span>
       </button>
       <button class="nav-item" onclick="switchTab('settings')" id="navSettings">
         <span class="nav-icon">⚙️</span>
@@ -529,9 +552,15 @@
           <label for="editVillage">نام روستا:</label>
           <input type="text" id="editVillage" class="input-field">
         </div>
-        <div class="form-group">
-          <label for="editBread">تعداد نان:</label>
-          <input type="number" id="editBread" min="1" class="input-field">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <div class="form-group">
+            <label for="editPaidBread">نان کارت کشیده شده:</label>
+            <input type="number" id="editPaidBread" min="0" class="input-field">
+          </div>
+          <div class="form-group">
+            <label for="editUnpaidBread">نان مانده (بدهی):</label>
+            <input type="number" id="editUnpaidBread" min="0" class="input-field">
+          </div>
         </div>
         <div class="form-group">
           <label for="editBags">تعداد نایلون (۵,۰۰۰ تومان):</label>
@@ -561,7 +590,7 @@
         <input type="hidden" id="editFlourType">
         <div class="form-group">
           <label id="editFlourAmountLabel" for="editFlourAmount">تعداد کیسه آرد (گونی):</label>
-          <input type="number" id="editFlourAmount" step="0.1" min="0.1" class="input-field" placeholder="مثال: 5.5">
+          <input type="number" id="editFlourAmount" step="0.1" min="0.1" class="input-field">
         </div>
         <div class="form-group">
           <label>تاریخ شمسی:</label>
