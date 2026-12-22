@@ -1,7 +1,7 @@
 // Nanyaar (نان‌یار) - High Reliability Offline-First Bakery System
 let currentUser = null;
 let currentBakery = null;
-let userRole = 'viewer'; // 'owner' or 'viewer'
+let userRole = 'viewer';
 let selectedDate = getTodayIsoDate();
 let entriesUnsubscribe = null;
 let bakeryUnsubscribe = null;
@@ -15,17 +15,7 @@ const SHAMSI_MONTHS = [
   'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
 ];
 
-// --- CATCH GLOBAL ERRORS VISIBLY ---
-window.onerror = function(msg, url, line) {
-  console.error('App runtime error:', msg, 'Line:', line);
-  const errBox = document.getElementById('authErrorMsg');
-  if (errBox) {
-    errBox.textContent = 'خطای برنامه: ' + msg;
-    errBox.classList.remove('hidden');
-  }
-};
-
-// --- JALALI TO GREGORIAN AND VICE VERSA ---
+// --- JALALI CONVERSION ALGORITHMS ---
 function jalaliToGregorian(jy, jm, jd) {
   jy = parseInt(jy);
   jm = parseInt(jm);
@@ -123,12 +113,10 @@ function showToast(msg) {
   setTimeout(() => t.classList.add('hidden'), 3500);
 }
 
-// --- INIT APP & RESTORE SESSION ---
+// --- INIT APP ---
 window.addEventListener('DOMContentLoaded', () => {
   if (db) {
-    try {
-      db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
-    } catch (e) {}
+    try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
   }
 
   populateShamsiSelectors('saleYear', 'saleMonth', 'saleDay');
@@ -136,19 +124,17 @@ window.addEventListener('DOMContentLoaded', () => {
   populateShamsiSelectors('flourYear', 'flourMonth', 'flourDay');
   populateShamsiSelectors('editFlourYear', 'editFlourMonth', 'editFlourDay');
 
-  ['saleBreadCount', 'saleBagCount', 'saleUnitPrice'].forEach(id => {
+  ['salePaidBread', 'saleUnpaidBread', 'saleBagCount', 'saleUnitPrice'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('input', updateSaleCalcPreview);
   });
 
-  // Check saved session in local storage (instant auto-login)
   const savedUserStr = localStorage.getItem('nanyaar_user');
   if (savedUserStr) {
     try {
       const u = JSON.parse(savedUserStr);
       if (u && u.bakeryId) {
         activateAppSession(u);
-        return;
       }
     } catch (e) {}
   }
@@ -195,7 +181,7 @@ function populateShamsiSelectors(yearId, monthId, dayId, customDateStr) {
   }
 }
 
-// --- DUAL-ENGINE AUTH: REGISTER & LOGIN ---
+// --- DUAL-ENGINE AUTH ---
 async function doRegister() {
   const errBox = document.getElementById('authErrorMsg');
   errBox.classList.add('hidden');
@@ -207,18 +193,17 @@ async function doRegister() {
   const pass = document.getElementById('regPassword').value;
   const btn = document.getElementById('registerBtn');
 
-  if (!bakeryName) { showAuthError('لطفاً نام نانوایی را وارد کنید.'); return; }
-  if (!email) { showAuthError('لطفاً ایمیل یا نام کاربری را وارد کنید.'); return; }
-  if (!pass || pass.length < 6) { showAuthError('رمز عبور باید حداقل ۶ رقم یا حرف باشد.'); return; }
+  if (!bakeryName) { showAuthError('نام نانوایی را وارد کنید.'); return; }
+  if (!email) { showAuthError('ایمیل یا نام کاربری را وارد کنید.'); return; }
+  if (!pass || pass.length < 6) { showAuthError('رمز عبور باید حداقل ۶ رقم باشد.'); return; }
 
   btn.disabled = true;
-  btn.textContent = 'در حال راه‌اندازی و ثبت...';
+  btn.textContent = 'در حال ثبت...';
 
   try {
     const uid = 'owner_' + Date.now();
     let bakeryId = 'bakery_' + Date.now();
 
-    // 1. Create Bakery Document in Firestore
     if (db) {
       try {
         const bakeryDoc = await db.collection('bakeries').add({
@@ -229,9 +214,7 @@ async function doRegister() {
           createdAt: Date.now()
         });
         bakeryId = bakeryDoc.id;
-      } catch (e) {
-        console.warn('Bakery create Firestore error:', e);
-      }
+      } catch (e) {}
     }
 
     const userData = {
@@ -244,23 +227,18 @@ async function doRegister() {
       createdAt: Date.now()
     };
 
-    // 2. Save User Document by Email Key (for fast direct login)
     if (db) {
       try {
         await db.collection('users').doc(email).set(userData, { merge: true });
-      } catch (e) {
-        console.warn('User profile create Firestore error:', e);
-      }
+      } catch (e) {}
     }
 
-    // 3. Save Session Locally
     localStorage.setItem('nanyaar_user', JSON.stringify(userData));
     showToast('نانوایی با موفقیت ثبت شد!');
     activateAppSession(userData);
 
   } catch (err) {
-    console.error('Registration fatal:', err);
-    showAuthError('خطا در ثبت‌نام: ' + (err.message || 'خطای اتصال'));
+    showAuthError('خطا در ثبت‌نام: ' + (err.message || ''));
   } finally {
     btn.disabled = false;
     btn.textContent = 'ثبت نانوایی و شروع';
@@ -275,8 +253,7 @@ async function doLogin() {
   const pass = document.getElementById('loginPassword').value;
   const btn = document.getElementById('loginBtn');
 
-  if (!email) { showAuthError('لطفاً ایمیل یا نام کاربری را وارد کنید.'); return; }
-  if (!pass) { showAuthError('لطفاً رمز عبور را وارد کنید.'); return; }
+  if (!email || !pass) { showAuthError('ایمیل و رمز عبور را وارد کنید.'); return; }
 
   btn.disabled = true;
   btn.textContent = 'در حال ورود...';
@@ -284,7 +261,6 @@ async function doLogin() {
   try {
     let loggedUser = null;
 
-    // Direct Firestore lookup
     if (db) {
       try {
         const doc = await db.collection('users').doc(email).get();
@@ -299,12 +275,9 @@ async function doLogin() {
             return;
           }
         }
-      } catch (e) {
-        console.warn('Firestore direct user lookup error:', e);
-      }
+      } catch (e) {}
     }
 
-    // Check cached local user fallback
     if (!loggedUser) {
       const saved = localStorage.getItem('nanyaar_user');
       if (saved) {
@@ -322,12 +295,11 @@ async function doLogin() {
       showToast('ورود با موفقیت انجام شد');
       activateAppSession(loggedUser);
     } else {
-      showAuthError('کاربری با این مشخصات پیدا نشد. اگر بار اول است، لطفاً از تب «ثبت‌نام نانوایی» ثبت‌نام کنید.');
+      showAuthError('کاربری با این مشخصات پیدا نشد. لطفاً از تب «ثبت‌نام نانوایی» ثبت‌نام کنید.');
     }
 
   } catch (err) {
-    console.error('Login fatal:', err);
-    showAuthError('خطا در ورود: ' + (err.message || 'خطای سرور'));
+    showAuthError('خطا در ورود: ' + (err.message || ''));
   } finally {
     btn.disabled = false;
     btn.textContent = 'ورود به برنامه';
@@ -380,7 +352,7 @@ function subscribeToBakery(bakeryId) {
     if (settingInitialFlour) settingInitialFlour.value = currentBakery.initialFlour || 0;
 
     recalcAllViews();
-  }, (err) => console.error('Bakery listen error:', err));
+  });
 }
 
 function subscribeToEntries(bakeryId) {
@@ -391,7 +363,7 @@ function subscribeToEntries(bakeryId) {
     .onSnapshot((snapshot) => {
       allEntriesCache = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       recalcAllViews();
-    }, (err) => console.error('Entries listen error:', err));
+    });
 }
 
 function recalcAllViews() {
@@ -466,22 +438,21 @@ function renderHomeTab() {
   }
 
   let totalBread = 0;
+  let totalUnpaidBread = 0;
   let totalBags = 0;
   let totalMoney = 0;
 
   sales.forEach(s => {
     totalBread += (s.bread || 0);
+    totalUnpaidBread += (s.unpaidBread || 0);
     totalBags += (s.bags || 0);
     totalMoney += (s.money || 0);
   });
 
   document.getElementById('kpiTotalBread').textContent = `${formatNumber(totalBread)} عدد`;
+  document.getElementById('kpiTotalUnpaidBread').textContent = `${formatNumber(totalUnpaidBread)} عدد`;
   document.getElementById('kpiTotalBags').textContent = `${formatNumber(totalBags)} عدد`;
   document.getElementById('kpiTotalMoney').textContent = `${formatNumber(totalMoney)} تومان`;
-
-  const bakedSacks = bakeEntry ? bakeEntry.amount : 0;
-  const efficiency = (bakedSacks > 0) ? Math.round(totalBread / bakedSacks) : 0;
-  document.getElementById('kpiEfficiency').textContent = (efficiency > 0) ? `${formatNumber(efficiency)} عدد / کیسه` : '---';
 
   const listEl = document.getElementById('dayEntriesList');
   if (!listEl) return;
@@ -496,8 +467,11 @@ function renderHomeTab() {
     <div class="entry-item">
       <div class="entry-info">
         <span class="entry-title">${s.village}</span>
-        <span class="entry-details">${formatNumber(s.bread)} نان • ${formatNumber(s.bags)} نایلون • فی: ${formatNumber(s.unitPrice)} ت</span>
-        <span class="entry-money">${formatNumber(s.money)} تومان</span>
+        <span class="entry-details">
+          کل: ${formatNumber(s.bread)} نان (${formatNumber(s.paidBread || s.bread)} پوز + ${formatNumber(s.unpaidBread || 0)} مانده) • ${formatNumber(s.bags)} نایلون
+        </span>
+        ${(s.unpaidBread && s.unpaidBread > 0) ? `<span class="tag-unpaid">⚠️ ${formatNumber(s.unpaidBread)} نان کارت کشیده نشده</span>` : ''}
+        <span class="entry-money">واریزی پوز: ${formatNumber(s.money)} تومان</span>
       </div>
       ${isOwner ? `
         <div class="entry-actions">
@@ -559,7 +533,7 @@ function renderFlourWarehouse() {
   `).join('');
 }
 
-// --- SUBMIT OPERATIONS ---
+// --- SUBMIT OPERATIONS (SALE WITH UNPAID AUTO-DEBT) ---
 async function submitSaleRecord() {
   if (!currentBakery) return;
 
@@ -569,20 +543,27 @@ async function submitSaleRecord() {
   const isoDate = jalaliToGregorian(y, m, d);
 
   const village = document.getElementById('saleVillage').value.trim();
-  const bread = parseInt(document.getElementById('saleBreadCount').value) || 0;
+  const paidBread = parseInt(document.getElementById('salePaidBread').value) || 0;
+  const unpaidBread = parseInt(document.getElementById('saleUnpaidBread').value) || 0;
   const bags = parseInt(document.getElementById('saleBagCount').value) || 0;
   const unitPrice = parseFloat(document.getElementById('saleUnitPrice').value) || 5000;
 
-  if (!village) { showToast('نام روستا را وارد کنید'); return; }
-  if (bread <= 0) { showToast('تعداد نان باید بزرگتر از صفر باشد'); return; }
+  const totalBread = paidBread + unpaidBread;
 
-  const totalMoney = (bread * unitPrice) + (bags * BAG_UNIT_PRICE);
+  if (!village) { showToast('نام روستا را وارد کنید'); return; }
+  if (totalBread <= 0) { showToast('حداقل تعداد نان کارت کشیده یا مانده را وارد کنید'); return; }
+
+  // POS Card reader charge is ONLY for paid bread + bags
+  const totalMoney = (paidBread * unitPrice) + (bags * BAG_UNIT_PRICE);
 
   try {
+    // 1. Save Sale record
     await db.collection('bakeries').doc(currentBakery.id).collection('entries').add({
       type: 'sale',
       village,
-      bread,
+      paidBread,
+      unpaidBread,
+      bread: totalBread,
       bags,
       unitPrice,
       bagPrice: BAG_UNIT_PRICE,
@@ -591,15 +572,30 @@ async function submitSaleRecord() {
       createdAt: Date.now()
     });
 
-    showToast('تحویل نان ثبت شد');
+    // 2. Automatically record unpaid bread in Debt ledger
+    if (unpaidBread > 0) {
+      await db.collection('bakeries').doc(currentBakery.id).collection('entries').add({
+        type: 'debt',
+        village: village,
+        action: 'credit', // Village owes bakery
+        bread: unpaidBread,
+        note: 'نان کارت کشیده نشده تحویل روز',
+        date: isoDate,
+        createdAt: Date.now()
+      });
+    }
+
+    showToast(unpaidBread > 0 ? `تحویل نان ثبت شد و ${unpaidBread} نان مانده در بدهی ثبت گردید` : 'تحویل نان با موفقیت ثبت شد');
+
     document.getElementById('saleVillage').value = '';
-    document.getElementById('saleBreadCount').value = '';
+    document.getElementById('salePaidBread').value = '';
+    document.getElementById('saleUnpaidBread').value = '';
     document.getElementById('saleBagCount').value = '0';
     updateSaleCalcPreview();
     selectedDate = isoDate;
     switchTab('home');
   } catch (err) {
-    showToast('خطا در ثبت نان');
+    showToast('خطا در ثبت تحویل نان');
   }
 }
 
@@ -678,12 +674,12 @@ async function submitDebtRecord() {
       createdAt: Date.now()
     });
 
-    showToast('کسری/طلب ثبت شد');
+    showToast('در دفتر بدهی نان ثبت شد');
     document.getElementById('debtVillage').value = '';
     document.getElementById('debtBreadCount').value = '';
     renderDebtTab();
   } catch (err) {
-    showToast('خطا در ثبت دفتر کسری');
+    showToast('خطا در ثبت بدهی');
   }
 }
 
@@ -708,7 +704,7 @@ async function submitCreateWorker() {
       createdAt: Date.now()
     });
 
-    showToast('حساب شاطر ساخته شد. شاطر می‌تواند با این مشخصات وارد شود.');
+    showToast('حساب شاطر ساخته شد.');
     document.getElementById('workerEmail').value = '';
     document.getElementById('workerPassword').value = '';
   } catch (err) {
@@ -726,9 +722,9 @@ function renderDebtTab() {
   debtEntries.forEach(d => {
     const v = d.village.trim();
     if (!ledger[v]) ledger[v] = 0;
-    if (d.action === 'owe') ledger[v] -= (d.bread || 0);
-    if (d.action === 'credit') ledger[v] += (d.bread || 0);
-    if (d.action === 'settle') ledger[v] = 0;
+    if (d.action === 'credit') ledger[v] += (d.bread || 0); // روستا بدهکار است (کارت نکشیده)
+    if (d.action === 'owe') ledger[v] -= (d.bread || 0);    // نانوایی بدهکار است
+    if (d.action === 'settle') ledger[v] = 0;               // تسویه شد
   });
 
   const villages = Object.keys(ledger).filter(v => ledger[v] !== 0);
@@ -741,16 +737,16 @@ function renderDebtTab() {
   const isOwner = (userRole === 'owner');
   summaryEl.innerHTML = villages.map(v => {
     const bal = ledger[v];
-    const isOwed = bal < 0;
+    const isVillageDebtor = bal > 0; // روستا کارت نکشیده و بدهکار است
     return `
-      <div class="entry-item" style="${isOwed ? 'border-right: 4px solid var(--danger);' : 'border-right: 4px solid var(--success);'}">
+      <div class="entry-item" style="${isVillageDebtor ? 'border-right: 4px solid var(--danger);' : 'border-right: 4px solid var(--warning);'}">
         <div class="entry-info">
           <span class="entry-title">${v}</span>
-          <span class="entry-details">${isOwed ? 'نان کمتر داده شده (نانوایی بدهکار است)' : 'نان اضافه برده شده (روستا بدهکار است)'}</span>
-          <strong style="color: ${isOwed ? 'var(--danger)' : 'var(--success)'}; font-size: 0.95rem;">${formatNumber(Math.abs(bal))} قرص نان</strong>
+          <span class="entry-details">${isVillageDebtor ? 'نان مانده و کارت کشیده نشده (روستا بدهکار است)' : 'نان کمتر تحویل داده شده (نانوایی بدهکار است)'}</span>
+          <strong style="color: ${isVillageDebtor ? 'var(--danger)' : 'var(--warning)'}; font-size: 1rem;">${formatNumber(Math.abs(bal))} قرص نان</strong>
         </div>
         ${isOwner ? `
-          <button class="btn-success-sm" onclick="settleVillageDebt('${v}')">صاف شد / تسویه</button>
+          <button class="btn-success-sm" onclick="settleVillageDebt('${v}')">کارت کشیده شد / تسویه</button>
         ` : ''}
       </div>
     `;
@@ -765,10 +761,11 @@ async function settleVillageDebt(village) {
       village: village,
       action: 'settle',
       bread: 0,
+      note: 'کارت کشیده شد و حساب صاف شد',
       date: getTodayIsoDate(),
       createdAt: Date.now()
     });
-    showToast(`حساب ${village} تسویه شد`);
+    showToast(`حساب بدهی نان روستای ${village} تسویه شد.`);
   } catch (e) {
     showToast('خطا در تسویه');
   }
@@ -816,8 +813,11 @@ function loadSelectedReportDate() {
         <div class="entry-item">
           <div class="entry-info">
             <span class="entry-title">${e.village}</span>
-            <span class="entry-details">${formatNumber(e.bread)} نان • ${formatNumber(e.bags)} نایلون</span>
-            <span class="entry-money">${formatNumber(e.money)} تومان</span>
+            <span class="entry-details">
+              کل نان: ${formatNumber(e.bread)} (${formatNumber(e.paidBread || e.bread)} کارت کشیده + ${formatNumber(e.unpaidBread || 0)} مانده) • ${formatNumber(e.bags)} نایلون
+            </span>
+            ${(e.unpaidBread && e.unpaidBread > 0) ? `<span class="tag-unpaid">⚠️ ${formatNumber(e.unpaidBread)} نان کارت کشیده نشده</span>` : ''}
+            <span class="entry-money">مبلغ پوز: ${formatNumber(e.money)} تومان</span>
           </div>
           ${isOwner ? `
             <div class="entry-actions">
@@ -831,6 +831,70 @@ function loadSelectedReportDate() {
 
     return '';
   }).join('');
+}
+
+// --- SHARE REPORT ---
+function shareDailyReport() {
+  const dayEntries = allEntriesCache.filter(e => e.date === selectedDate);
+  const sales = dayEntries.filter(e => e.type === 'sale');
+  const bake = dayEntries.find(e => e.type === 'bake');
+
+  let totalBread = 0;
+  let totalPaid = 0;
+  let totalUnpaid = 0;
+  let totalBags = 0;
+  let totalMoney = 0;
+
+  sales.forEach(s => {
+    totalBread += (s.bread || 0);
+    totalPaid += (s.paidBread || s.bread || 0);
+    totalUnpaid += (s.unpaidBread || 0);
+    totalBags += (s.bags || 0);
+    totalMoney += (s.money || 0);
+  });
+
+  let text = `📊 *گزارش کارکرد نانوایی ${currentBakery?.name || ''}*\n`;
+  text += `📅 تاریخ: ${formatToShamsiFull(selectedDate)}\n`;
+  text += `🔥 آرد پخت شده: ${bake ? formatNumber(bake.amount) : '۰'} کیسه\n`;
+  text += `🍞 مجموع کل نان: ${formatNumber(totalBread)} عدد\n`;
+  text += `💳 نان کارت کشیده شده: ${formatNumber(totalPaid)} عدد\n`;
+  text += `⏳ نان مانده (کارت نکشیده): ${formatNumber(totalUnpaid)} عدد\n`;
+  text += `🛍️ مجموع نایلون: ${formatNumber(totalBags)} عدد\n`;
+  text += `💰 واریزی کل کارتخوان: ${formatNumber(totalMoney)} تومان\n\n`;
+  text += `📋 *ریز توزیع روستاها:*\n`;
+
+  sales.forEach((s, idx) => {
+    text += `${idx + 1}. ${s.village}: ${formatNumber(s.bread)} نان (${formatNumber(s.paidBread || s.bread)} پوز / ${formatNumber(s.unpaidBread || 0)} مانده) | پوز: ${formatNumber(s.money)} ت\n`;
+  });
+
+  text += `\n🌾 ثبت شده در نرم‌افزار نان‌یار`;
+
+  if (navigator.share) {
+    navigator.share({ title: 'گزارش نان‌یار', text: text }).catch(() => {});
+  } else {
+    navigator.clipboard.writeText(text).then(() => {
+      showToast('متن گزارش کپی شد! می‌توانید در ایتا یا روبیکا ارسال کنید.');
+    });
+  }
+}
+
+// --- LIVE PREVIEW CALCULATION ---
+function updateSaleCalcPreview() {
+  const paidBread = parseInt(document.getElementById('salePaidBread')?.value) || 0;
+  const unpaidBread = parseInt(document.getElementById('saleUnpaidBread')?.value) || 0;
+  const bags = parseInt(document.getElementById('saleBagCount')?.value) || 0;
+  const unitPrice = parseFloat(document.getElementById('saleUnitPrice')?.value) || 0;
+
+  const totalBread = paidBread + unpaidBread;
+  const breadMoney = paidBread * unitPrice; // POS charge only on paid bread
+  const nylonMoney = bags * BAG_UNIT_PRICE;
+  const totalMoney = breadMoney + nylonMoney;
+
+  document.getElementById('calcTotalDeliveredBread').textContent = `${formatNumber(totalBread)} عدد (${formatNumber(paidBread)} کارت کشیده + ${formatNumber(unpaidBread)} مانده)`;
+  document.getElementById('calcUnpaidDebtNotice').textContent = `${formatNumber(unpaidBread)} نان بدهکار`;
+  document.getElementById('calcBreadMoney').textContent = `${formatNumber(breadMoney)} تومان`;
+  document.getElementById('calcNylonMoney').textContent = `${formatNumber(nylonMoney)} تومان`;
+  document.getElementById('calcTotalMoney').textContent = `${formatNumber(totalMoney)} تومان`;
 }
 
 // --- MODALS & EDITS ---
@@ -889,7 +953,8 @@ function openEditModal(entryId) {
 
   document.getElementById('editEntryId').value = entry.id;
   document.getElementById('editVillage').value = entry.village || '';
-  document.getElementById('editBread').value = entry.bread || 0;
+  document.getElementById('editPaidBread').value = entry.paidBread !== undefined ? entry.paidBread : (entry.bread || 0);
+  document.getElementById('editUnpaidBread').value = entry.unpaidBread || 0;
   document.getElementById('editBags').value = entry.bags || 0;
   document.getElementById('editUnitPrice').value = entry.unitPrice || 5000;
 
@@ -905,15 +970,20 @@ async function submitEditSale() {
 
   const id = document.getElementById('editEntryId').value;
   const village = document.getElementById('editVillage').value.trim();
-  const bread = parseInt(document.getElementById('editBread').value) || 0;
+  const paidBread = parseInt(document.getElementById('editPaidBread').value) || 0;
+  const unpaidBread = parseInt(document.getElementById('editUnpaidBread').value) || 0;
   const bags = parseInt(document.getElementById('editBags').value) || 0;
   const unitPrice = parseFloat(document.getElementById('editUnitPrice').value) || 5000;
-  const totalMoney = (bread * unitPrice) + (bags * BAG_UNIT_PRICE);
+
+  const totalBread = paidBread + unpaidBread;
+  const totalMoney = (paidBread * unitPrice) + (bags * BAG_UNIT_PRICE);
 
   try {
     await db.collection('bakeries').doc(currentBakery.id).collection('entries').doc(id).update({
       village,
-      bread,
+      paidBread,
+      unpaidBread,
+      bread: totalBread,
       bags,
       unitPrice,
       money: totalMoney,
@@ -948,58 +1018,6 @@ async function executeDeleteEntry() {
   } finally {
     closeConfirmDeleteModal();
   }
-}
-
-// --- SHARE REPORT ---
-function shareDailyReport() {
-  const dayEntries = allEntriesCache.filter(e => e.date === selectedDate);
-  const sales = dayEntries.filter(e => e.type === 'sale');
-  const bake = dayEntries.find(e => e.type === 'bake');
-
-  let totalBread = 0;
-  let totalBags = 0;
-  let totalMoney = 0;
-  sales.forEach(s => {
-    totalBread += (s.bread || 0);
-    totalBags += (s.bags || 0);
-    totalMoney += (s.money || 0);
-  });
-
-  let text = `📊 *گزارش کارکرد نانوایی ${currentBakery?.name || ''}*\n`;
-  text += `📅 تاریخ: ${formatToShamsiFull(selectedDate)}\n`;
-  text += `🔥 آرد پخت شده: ${bake ? formatNumber(bake.amount) : '۰'} کیسه\n`;
-  text += `🍞 مجموع نان تحویلی: ${formatNumber(totalBread)} عدد\n`;
-  text += `🛍️ مجموع نایلون: ${formatNumber(totalBags)} عدد\n`;
-  text += `💳 جمع کل دریافتی: ${formatNumber(totalMoney)} تومان\n\n`;
-  text += `📋 *تفکیک توزیع روستاها:*\n`;
-
-  sales.forEach((s, idx) => {
-    text += `${idx + 1}. ${s.village}: ${formatNumber(s.bread)} نان | ${formatNumber(s.money)} ت\n`;
-  });
-
-  text += `\n🌾 ثبت شده در نرم‌افزار نان‌یار`;
-
-  if (navigator.share) {
-    navigator.share({ title: 'گزارش نان‌یار', text: text }).catch(() => {});
-  } else {
-    navigator.clipboard.writeText(text).then(() => {
-      showToast('متن گزارش کپی شد! می‌توانید در ایتا یا روبیکا پیست کنید.');
-    });
-  }
-}
-
-function updateSaleCalcPreview() {
-  const bread = parseInt(document.getElementById('saleBreadCount')?.value) || 0;
-  const bags = parseInt(document.getElementById('saleBagCount')?.value) || 0;
-  const unitPrice = parseFloat(document.getElementById('saleUnitPrice')?.value) || 0;
-
-  const breadMoney = bread * unitPrice;
-  const nylonMoney = bags * BAG_UNIT_PRICE;
-  const totalMoney = breadMoney + nylonMoney;
-
-  document.getElementById('calcBreadMoney').textContent = `${formatNumber(breadMoney)} تومان`;
-  document.getElementById('calcNylonMoney').textContent = `${formatNumber(nylonMoney)} تومان`;
-  document.getElementById('calcTotalMoney').textContent = `${formatNumber(totalMoney)} تومان`;
 }
 
 async function updateInitialFlour() {
