@@ -99,6 +99,32 @@ function formatNumber(num) {
   return Number(num || 0).toLocaleString('fa-IR');
 }
 
+function getFriendlyAuthError(err) {
+  const code = err.code || '';
+  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
+    return 'ایمیل یا رمز عبور اشتباه است.';
+  }
+  if (code === 'auth/user-not-found') {
+    return 'کاربری با این ایمیل یافت نشد. لطفاً ابتدا از تب «ثبت‌نام نانوایی» ثبت‌نام کنید.';
+  }
+  if (code === 'auth/invalid-email') {
+    return 'فرمت ایمیل نامعتبر است.';
+  }
+  if (code === 'auth/email-already-in-use') {
+    return 'این ایمیل قبلاً ثبت‌نام شده است. لطفاً از تب «ورود» وارد شوید.';
+  }
+  if (code === 'auth/weak-password') {
+    return 'رمز عبور باید حداقل ۶ کاراکتر باشد.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'خطای اتصال به اینترنت. لطفاً اینترنت خود را بررسی نمایید.';
+  }
+  if (code === 'auth/too-many-requests') {
+    return 'تعداد تلاش‌های ناموفق بیش از حد مجاز است. لطفاً چند دقیقه صبر کنید.';
+  }
+  return err.message || 'خطا در ارتباط با سرور.';
+}
+
 // --- INIT APP & OFFLINE PERSISTENCE ---
 window.addEventListener('DOMContentLoaded', () => {
   try {
@@ -178,10 +204,10 @@ function showToast(msg) {
   if (!t) return;
   t.textContent = msg;
   t.classList.remove('hidden');
-  setTimeout(() => t.classList.add('hidden'), 3000);
+  setTimeout(() => t.classList.add('hidden'), 3500);
 }
 
-// --- AUTH HANDLERS ---
+// --- AUTH & SELF-HEALING USER RESTORATION ---
 async function handleAuthStateChange(user) {
   currentUser = user;
   if (!user) {
@@ -193,14 +219,43 @@ async function handleAuthStateChange(user) {
   }
 
   try {
-    const userDoc = await db.collection('users').doc(user.uid).get();
-    if (!userDoc.exists) {
-      showToast('کاربر یافت نشد!');
-      auth.signOut();
-      return;
+    const userDocRef = db.collection('users').doc(user.uid);
+    const userDoc = await userDocRef.get();
+    let userData = null;
+
+    if (userDoc.exists) {
+      userData = userDoc.data();
+    } else {
+      // SELF-HEALING: If account exists in Auth but missing Firestore doc
+      const bakeryQuery = await db.collection('bakeries').where('ownerUid', '==', user.uid).limit(1).get();
+      let bakeryId = null;
+      let bakeryName = 'نانوایی نان‌یار';
+
+      if (!bakeryQuery.empty) {
+        bakeryId = bakeryQuery.docs[0].id;
+        bakeryName = bakeryQuery.docs[0].data().name || bakeryName;
+      } else {
+        const newBakery = await db.collection('bakeries').add({
+          name: bakeryName,
+          breadPrice: 5000,
+          initialFlour: 100,
+          ownerUid: user.uid,
+          createdAt: Date.now()
+        });
+        bakeryId = newBakery.id;
+      }
+
+      userData = {
+        role: 'owner',
+        bakeryId: bakeryId,
+        bakeryName: bakeryName,
+        email: user.email || '',
+        createdAt: Date.now()
+      };
+
+      await userDocRef.set(userData, { merge: true });
     }
 
-    const userData = userDoc.data();
     userRole = userData.role || 'viewer';
 
     document.getElementById('authSection').classList.add('hidden');
@@ -213,7 +268,7 @@ async function handleAuthStateChange(user) {
     document.getElementById('headerShamsiToday').textContent = formatToShamsiFull(getTodayIsoDate());
   } catch (err) {
     console.error('Auth sync error:', err);
-    showToast('خطا در بارگذاری اطلاعات کاربر');
+    showToast('خطا در ورود: ' + (err.message || ''));
   }
 }
 
@@ -593,6 +648,21 @@ function shareDailyReport() {
   }
 }
 
+// --- FORGOT PASSWORD ---
+async function forgotPassword() {
+  const email = document.getElementById('loginEmail').value.trim();
+  if (!email) {
+    showToast('لطفاً ابتدا ایمیل خود را در کادر بالا وارد کنید.');
+    return;
+  }
+  try {
+    await auth.sendPasswordResetEmail(email);
+    showToast('لینک بازیابی رمز عبور به ایمیل شما ارسال شد.');
+  } catch (err) {
+    showToast(getFriendlyAuthError(err));
+  }
+}
+
 // --- EVENT LISTENERS & FORM SUBMISSIONS ---
 function bindEventListeners() {
   // Live Calc in Record Form
@@ -609,14 +679,19 @@ function bindEventListeners() {
       const email = document.getElementById('loginEmail').value.trim();
       const pass = document.getElementById('loginPassword').value;
       const btn = document.getElementById('loginBtn');
+      const errBox = document.getElementById('authErrorMsg');
+
+      errBox.classList.add('hidden');
       btn.disabled = true;
-      btn.textContent = 'در حال ورود...';
+      btn.textContent = 'در حال بررسی اطلاعات...';
 
       try {
         await auth.signInWithEmailAndPassword(email, pass);
       } catch (err) {
-        document.getElementById('authErrorMsg').textContent = 'ایمیل یا رمز عبور اشتباه است.';
-        document.getElementById('authErrorMsg').classList.remove('hidden');
+        console.error('Login error:', err);
+        errBox.textContent = getFriendlyAuthError(err);
+        errBox.classList.remove('hidden');
+      } finally {
         btn.disabled = false;
         btn.textContent = 'ورود به برنامه';
       }
@@ -633,8 +708,10 @@ function bindEventListeners() {
       const initialFlour = parseFloat(document.getElementById('regInitialFlour').value) || 0;
       const email = document.getElementById('regEmail').value.trim();
       const pass = document.getElementById('regPassword').value;
-
       const btn = document.getElementById('registerBtn');
+      const errBox = document.getElementById('authErrorMsg');
+
+      errBox.classList.add('hidden');
       btn.disabled = true;
       btn.textContent = 'در حال ثبت نانوایی...';
 
@@ -659,8 +736,9 @@ function bindEventListeners() {
         showToast('نانوایی با موفقیت ثبت شد');
       } catch (err) {
         console.error('Registration error:', err);
-        document.getElementById('authErrorMsg').textContent = err.message || 'خطا در ثبت‌نام';
-        document.getElementById('authErrorMsg').classList.remove('hidden');
+        errBox.textContent = getFriendlyAuthError(err);
+        errBox.classList.remove('hidden');
+      } finally {
         btn.disabled = false;
         btn.textContent = 'ثبت نانوایی و ورود';
       }
@@ -818,7 +896,6 @@ function bindEventListeners() {
       const wPass = document.getElementById('workerPassword').value;
 
       try {
-        // Create secondary app instance to not logout owner
         const secondaryApp = firebase.initializeApp(firebaseConfig, 'SecondaryWorkerApp');
         const cred = await secondaryApp.auth().createUserWithEmailAndPassword(wEmail, wPass);
 
@@ -837,7 +914,7 @@ function bindEventListeners() {
         document.getElementById('workerEmail').value = '';
         document.getElementById('workerPassword').value = '';
       } catch (err) {
-        showToast(err.message || 'خطا در ایجاد حساب شاطر');
+        showToast(getFriendlyAuthError(err));
       }
     });
   }
