@@ -123,6 +123,7 @@ window.addEventListener('DOMContentLoaded', () => {
   populateShamsiSelectors('reportYear', 'reportMonth', 'reportDay');
   populateShamsiSelectors('flourYear', 'flourMonth', 'flourDay');
   populateShamsiSelectors('editFlourYear', 'editFlourMonth', 'editFlourDay');
+  populateShamsiSelectors('editDebtYear', 'editDebtMonth', 'editDebtDay');
 
   ['salePaidBread', 'saleUnpaidBread', 'saleBagCount', 'saleUnitPrice'].forEach(id => {
     const el = document.getElementById(id);
@@ -553,11 +554,9 @@ async function submitSaleRecord() {
   if (!village) { showToast('نام روستا را وارد کنید'); return; }
   if (totalBread <= 0) { showToast('حداقل تعداد نان کارت کشیده یا مانده را وارد کنید'); return; }
 
-  // POS Card reader charge is ONLY for paid bread + bags
   const totalMoney = (paidBread * unitPrice) + (bags * BAG_UNIT_PRICE);
 
   try {
-    // 1. Save Sale record
     await db.collection('bakeries').doc(currentBakery.id).collection('entries').add({
       type: 'sale',
       village,
@@ -572,14 +571,13 @@ async function submitSaleRecord() {
       createdAt: Date.now()
     });
 
-    // 2. Automatically record unpaid bread in Debt ledger
     if (unpaidBread > 0) {
       await db.collection('bakeries').doc(currentBakery.id).collection('entries').add({
         type: 'debt',
         village: village,
-        action: 'credit', // Village owes bakery
+        action: 'credit',
         bread: unpaidBread,
-        note: 'نان کارت کشیده نشده تحویل روز',
+        note: 'نان کارت نکشیده تحویل روز',
         date: isoDate,
         createdAt: Date.now()
       });
@@ -654,6 +652,7 @@ async function submitReceiveFlour() {
   }
 }
 
+// --- DEBT TAB: SUMMARY, LOG, EDIT & DELETE ---
 async function submitDebtRecord() {
   if (!currentBakery || userRole !== 'owner') return;
 
@@ -683,6 +682,151 @@ async function submitDebtRecord() {
   }
 }
 
+function renderDebtTab() {
+  const debtEntries = allEntriesCache.filter(e => e.type === 'debt');
+  const summaryEl = document.getElementById('debtSummaryList');
+  const historyEl = document.getElementById('debtHistoryList');
+  const isOwner = (userRole === 'owner');
+
+  // 1. Calculate Aggregated Balances
+  const ledger = {};
+  debtEntries.forEach(d => {
+    const v = d.village.trim();
+    if (!ledger[v]) ledger[v] = 0;
+    if (d.action === 'credit') ledger[v] += (d.bread || 0); // روستا بدهکار است
+    if (d.action === 'owe') ledger[v] -= (d.bread || 0);    // نانوایی بدهکار است
+    if (d.action === 'settle') ledger[v] = 0;               // تسویه شد
+  });
+
+  const villages = Object.keys(ledger).filter(v => ledger[v] !== 0);
+
+  if (summaryEl) {
+    if (villages.length === 0) {
+      summaryEl.innerHTML = `<p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 12px;">تمام حساب‌ها تسویه و صفر است.</p>`;
+    } else {
+      summaryEl.innerHTML = villages.map(v => {
+        const bal = ledger[v];
+        const isVillageDebtor = bal > 0;
+        return `
+          <div class="entry-item" style="${isVillageDebtor ? 'border-right: 4px solid var(--danger);' : 'border-right: 4px solid var(--warning);'}">
+            <div class="entry-info">
+              <span class="entry-title">${v}</span>
+              <span class="entry-details">${isVillageDebtor ? 'نان مانده و کارت کشیده نشده (روستا بدهکار است)' : 'نان کمتر تحویل داده شده (نانوایی بدهکار است)'}</span>
+              <strong style="color: ${isVillageDebtor ? 'var(--danger)' : 'var(--warning)'}; font-size: 1rem;">${formatNumber(Math.abs(bal))} قرص نان</strong>
+            </div>
+            ${isOwner ? `
+              <button class="btn-success-sm" onclick="settleVillageDebt('${v}')">کارت کشیده شد / تسویه</button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  // 2. Render Full Debt History with EDIT & DELETE
+  if (historyEl) {
+    if (debtEntries.length === 0) {
+      historyEl.innerHTML = `<p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 12px;">هیچ رکوردی در دفتر بدهی ثبت نشده است.</p>`;
+    } else {
+      historyEl.innerHTML = debtEntries.map(d => {
+        let actionBadge = '';
+        if (d.action === 'credit') {
+          actionBadge = `<span class="tag-unpaid">🔺 نان مانده (${formatNumber(d.bread)} نان)</span>`;
+        } else if (d.action === 'owe') {
+          actionBadge = `<span class="tag-unpaid" style="background: #fffbeb; color: #b45309; border-color: #fde68a;">🔻 طلب روستا (${formatNumber(d.bread)} نان)</span>`;
+        } else {
+          actionBadge = `<span class="tag-settle">✅ تسویه شده</span>`;
+        }
+
+        return `
+          <div class="entry-item">
+            <div class="entry-info">
+              <span class="entry-title">${d.village}</span>
+              <div style="display: flex; gap: 6px; align-items: center; margin: 2px 0;">
+                ${actionBadge}
+                <span class="entry-details">${formatToShamsiFull(d.date || getTodayIsoDate())}</span>
+              </div>
+              ${d.note ? `<span style="font-size: 0.72rem; color: var(--text-muted);">${d.note}</span>` : ''}
+            </div>
+            ${isOwner ? `
+              <div class="entry-actions">
+                <button class="btn-icon edit" onclick="openEditDebtModal('${d.id}')" title="ویرایش رکورد بدهی">✏️</button>
+                <button class="btn-icon delete" onclick="confirmDeleteEntry('${d.id}', 'رکورد بدهی نان روستای ${d.village}')" title="حذف رکورد بدهی">🗑️</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+  }
+}
+
+function openEditDebtModal(debtId) {
+  const d = allEntriesCache.find(e => e.id === debtId);
+  if (!d) return;
+
+  document.getElementById('editDebtId').value = d.id;
+  document.getElementById('editDebtVillage').value = d.village || '';
+  document.getElementById('editDebtType').value = d.action || 'credit';
+  document.getElementById('editDebtBread').value = d.bread !== undefined ? d.bread : 0;
+
+  populateShamsiSelectors('editDebtYear', 'editDebtMonth', 'editDebtDay', d.date || getTodayIsoDate());
+  document.getElementById('editDebtModal').classList.remove('hidden');
+}
+
+function closeEditDebtModal() {
+  document.getElementById('editDebtModal').classList.add('hidden');
+}
+
+async function submitEditDebt() {
+  if (!currentBakery || userRole !== 'owner') return;
+
+  const id = document.getElementById('editDebtId').value;
+  const village = document.getElementById('editDebtVillage').value.trim();
+  const action = document.getElementById('editDebtType').value;
+  const bread = parseInt(document.getElementById('editDebtBread').value) || 0;
+
+  const y = document.getElementById('editDebtYear').value;
+  const m = document.getElementById('editDebtMonth').value;
+  const d = document.getElementById('editDebtDay').value;
+  const isoDate = jalaliToGregorian(y, m, d);
+
+  if (!village) { showToast('نام روستا را وارد کنید'); return; }
+
+  try {
+    await db.collection('bakeries').doc(currentBakery.id).collection('entries').doc(id).update({
+      village: village,
+      action: action,
+      bread: bread,
+      date: isoDate,
+      updatedAt: Date.now()
+    });
+
+    showToast('رکورد بدهی با موفقیت ویرایش شد');
+    closeEditDebtModal();
+  } catch (err) {
+    showToast('خطا در ذخیره تغییرات بدهی');
+  }
+}
+
+async function settleVillageDebt(village) {
+  if (!currentBakery || userRole !== 'owner') return;
+  try {
+    await db.collection('bakeries').doc(currentBakery.id).collection('entries').add({
+      type: 'debt',
+      village: village,
+      action: 'settle',
+      bread: 0,
+      note: 'کارت کشیده شد و حساب صاف شد',
+      date: getTodayIsoDate(),
+      createdAt: Date.now()
+    });
+    showToast(`حساب بدهی نان روستای ${village} تسویه شد.`);
+  } catch (e) {
+    showToast('خطا در تسویه');
+  }
+}
+
 async function submitCreateWorker() {
   if (!currentBakery || userRole !== 'owner') return;
 
@@ -709,65 +853,6 @@ async function submitCreateWorker() {
     document.getElementById('workerPassword').value = '';
   } catch (err) {
     showToast('خطا در ایجاد حساب شاطر');
-  }
-}
-
-// --- DEBT TAB & SETTLE ---
-function renderDebtTab() {
-  const debtEntries = allEntriesCache.filter(e => e.type === 'debt');
-  const summaryEl = document.getElementById('debtSummaryList');
-  if (!summaryEl) return;
-
-  const ledger = {};
-  debtEntries.forEach(d => {
-    const v = d.village.trim();
-    if (!ledger[v]) ledger[v] = 0;
-    if (d.action === 'credit') ledger[v] += (d.bread || 0); // روستا بدهکار است (کارت نکشیده)
-    if (d.action === 'owe') ledger[v] -= (d.bread || 0);    // نانوایی بدهکار است
-    if (d.action === 'settle') ledger[v] = 0;               // تسویه شد
-  });
-
-  const villages = Object.keys(ledger).filter(v => ledger[v] !== 0);
-
-  if (villages.length === 0) {
-    summaryEl.innerHTML = `<p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 12px;">تمام حساب‌ها تسویه و صفر است.</p>`;
-    return;
-  }
-
-  const isOwner = (userRole === 'owner');
-  summaryEl.innerHTML = villages.map(v => {
-    const bal = ledger[v];
-    const isVillageDebtor = bal > 0; // روستا کارت نکشیده و بدهکار است
-    return `
-      <div class="entry-item" style="${isVillageDebtor ? 'border-right: 4px solid var(--danger);' : 'border-right: 4px solid var(--warning);'}">
-        <div class="entry-info">
-          <span class="entry-title">${v}</span>
-          <span class="entry-details">${isVillageDebtor ? 'نان مانده و کارت کشیده نشده (روستا بدهکار است)' : 'نان کمتر تحویل داده شده (نانوایی بدهکار است)'}</span>
-          <strong style="color: ${isVillageDebtor ? 'var(--danger)' : 'var(--warning)'}; font-size: 1rem;">${formatNumber(Math.abs(bal))} قرص نان</strong>
-        </div>
-        ${isOwner ? `
-          <button class="btn-success-sm" onclick="settleVillageDebt('${v}')">کارت کشیده شد / تسویه</button>
-        ` : ''}
-      </div>
-    `;
-  }).join('');
-}
-
-async function settleVillageDebt(village) {
-  if (!currentBakery || userRole !== 'owner') return;
-  try {
-    await db.collection('bakeries').doc(currentBakery.id).collection('entries').add({
-      type: 'debt',
-      village: village,
-      action: 'settle',
-      bread: 0,
-      note: 'کارت کشیده شد و حساب صاف شد',
-      date: getTodayIsoDate(),
-      createdAt: Date.now()
-    });
-    showToast(`حساب بدهی نان روستای ${village} تسویه شد.`);
-  } catch (e) {
-    showToast('خطا در تسویه');
   }
 }
 
@@ -886,7 +971,7 @@ function updateSaleCalcPreview() {
   const unitPrice = parseFloat(document.getElementById('saleUnitPrice')?.value) || 0;
 
   const totalBread = paidBread + unpaidBread;
-  const breadMoney = paidBread * unitPrice; // POS charge only on paid bread
+  const breadMoney = paidBread * unitPrice;
   const nylonMoney = bags * BAG_UNIT_PRICE;
   const totalMoney = breadMoney + nylonMoney;
 
