@@ -1,6 +1,6 @@
 /**
  * Nanyaar (نان‌یار) - Bakery Management
- * Modern Tab Navigation + 100% Solar Hijri (شمسی) + Debt & Credit Ledger
+ * 100% Pure Solar Hijri Dates + Initial Inventory Calibration + Flour Deliveries with Shamsi Date
  */
 
 if (!firebase.apps.length) {
@@ -83,12 +83,110 @@ function formatToShamsiShort(dateStr) {
   }
 }
 
+// تبدیل تاریخ شمسی (سال، ماه، روز) به تاریخ استاندارد میلادی داخلی بدون هیچ کتابخانه خارجی
+function jalaliToGregorian(jy, jm, jd) {
+  jy = Number(jy); jm = Number(jm); jd = Number(jd);
+  var gy = (jy <= 979) ? 621 : 1600;
+  jy -= (jy <= 979) ? 0 : 979;
+  var days = (365 * jy) + (Math.floor(jy / 33) * 8) + Math.floor(((jy % 33) + 3) / 4)
+             + 78 + jd + ((jm < 7) ? (jm - 1) * 31 : ((jm - 7) * 30) + 186);
+  gy += 400 * Math.floor(days / 146097);
+  days %= 146097;
+  if (days > 36524) {
+    gy += 100 * Math.floor(--days / 36524);
+    days %= 36524;
+    if (days >= 365) days++;
+  }
+  gy += 4 * Math.floor(days / 1461);
+  days %= 1461;
+  if (days > 365) {
+    gy += Math.floor((days - 1) / 365);
+    days = (days - 1) % 365;
+  }
+  var gd = days + 1;
+  var sal_a = [0, 31, ((gy % 4 === 0 && gy % 100 !== 0) || (gy % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  var gm;
+  for (gm = 0; gm < 13; gm++) {
+    var v = sal_a[gm];
+    if (gd <= v) break;
+    gd -= v;
+  }
+  var sm = String(gm).padStart(2, '0');
+  var sd = String(gd).padStart(2, '0');
+  return `${gy}-${sm}-${sd}`;
+}
+
+// استخراج عدد سال، ماه و روز شمسی امروز
+function getShamsiTodayParts() {
+  const d = new Date();
+  const parts = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
+    calendar: 'persian',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric'
+  }).formatToParts(d);
+
+  let jy = 1403, jm = 12, jd = 1;
+  parts.forEach(p => {
+    if (p.type === 'year') jy = Number(p.value);
+    if (p.type === 'month') jm = Number(p.value);
+    if (p.type === 'day') jd = Number(p.value);
+  });
+  return { jy, jm, jd };
+}
+
 function toFa(num) {
   if (num === null || num === undefined) return '۰';
   return num.toLocaleString('fa-IR');
 }
 
-// --- NETWORK STATUS MONITOR ---
+// --- INITIALIZE SHAMSI DATE DROPDOWNS ---
+
+function initShamsiDeliverySelectors() {
+  const daySel = document.getElementById('recShamsiDay');
+  const monthSel = document.getElementById('recShamsiMonth');
+  const yearSel = document.getElementById('recShamsiYear');
+  if (!daySel || !monthSel || !yearSel) return;
+
+  const monthNames = [
+    'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
+    'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
+  ];
+
+  const today = getShamsiTodayParts();
+
+  // Days 1..31
+  daySel.innerHTML = '';
+  for (let i = 1; i <= 31; i++) {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = `${toFa(i)}`;
+    if (i === today.jd) opt.selected = true;
+    daySel.appendChild(opt);
+  }
+
+  // Months
+  monthSel.innerHTML = '';
+  monthNames.forEach((name, idx) => {
+    const opt = document.createElement('option');
+    opt.value = idx + 1;
+    opt.textContent = name;
+    if ((idx + 1) === today.jm) opt.selected = true;
+    monthSel.appendChild(opt);
+  });
+
+  // Years (1402 to 1405)
+  yearSel.innerHTML = '';
+  for (let y = today.jy - 1; y <= today.jy + 1; y++) {
+    const opt = document.createElement('option');
+    opt.value = y;
+    opt.textContent = `${toFa(y)}`;
+    if (y === today.jy) opt.selected = true;
+    yearSel.appendChild(opt);
+  }
+}
+
+// --- NETWORK MONITOR ---
 window.addEventListener('online', updateNetStatus);
 window.addEventListener('offline', updateNetStatus);
 
@@ -106,7 +204,7 @@ function updateNetStatus() {
   }
 }
 
-// --- AUTH & USER STATE ---
+// --- AUTH & STATE ---
 
 auth.onAuthStateChanged(async (user) => {
   if (user) {
@@ -161,6 +259,7 @@ function showDashboardScreen() {
     el.style.display = isOwner ? 'block' : 'none';
   });
 
+  initShamsiDeliverySelectors();
   updateDateUI();
   calcSalePreview();
 }
@@ -198,7 +297,79 @@ function listenToEntries(bakeryId) {
     });
 }
 
-// --- BREAD UNIT PRICE UPDATE (حل مشکل با متد استاندارد Set & Merge) ---
+// --- INITIAL INVENTORY SETUP & CALIBRATION (موجودی اولیه انبار) ---
+
+async function promptSetInitialFlour() {
+  if (!userProfile || userProfile.role !== 'owner') return;
+
+  const currentInit = currentBakery ? Number(currentBakery.initialFlour || 0) : 0;
+  const inputVal = prompt(
+    `موجودی اولیه آرد در انبار (تعداد گونی):\n\nنکته: این عدد موجودی پایه انبار شماست.`,
+    currentInit
+  );
+
+  if (inputVal === null) return;
+  const newInit = Number(inputVal);
+
+  if (isNaN(newInit) || newInit < 0) {
+    alert('لطفاً عدد معتبری وارد کنید.');
+    return;
+  }
+
+  try {
+    await db.collection('bakeries').doc(userProfile.bakeryId).set({
+      initialFlour: newInit
+    }, { merge: true });
+
+    alert(`موجودی اولیه انبار روی ${toFa(newInit)} گونی تنظیم شد.`);
+  } catch (err) {
+    alert('خطا در تنظیم موجودی اولیه: ' + err.message);
+  }
+}
+
+// --- RECEIVE NEW FLOUR SHIPMENT WITH SHAMSI DATE (ورود آرد جدید) ---
+
+async function handleReceiveFlourWithShamsi(e) {
+  e.preventDefault();
+  if (!userProfile || userProfile.role !== 'owner') return;
+
+  const amount = Number(document.getElementById('recFlourAmount').value);
+  if (!amount || amount <= 0) {
+    alert('لطفاً تعداد گونی معتبری وارد کنید.');
+    return;
+  }
+
+  const jy = document.getElementById('recShamsiYear').value;
+  const jm = document.getElementById('recShamsiMonth').value;
+  const jd = document.getElementById('recShamsiDay').value;
+
+  const targetDateStr = jalaliToGregorian(jy, jm, jd);
+  const shamsiDisplay = `${jy}/${String(jm).padStart(2,'0')}/${String(jd).padStart(2,'0')}`;
+
+  const btn = document.getElementById('btnSubmitRecFlour');
+  btn.disabled = true;
+  btn.textContent = 'در حال ثبت ورود آرد...';
+
+  try {
+    await db.collection('bakeries').doc(userProfile.bakeryId).collection('entries').add({
+      type: 'receive',
+      amount: amount,
+      date: targetDateStr,
+      shamsiDate: shamsiDisplay,
+      createdAt: Date.now()
+    });
+
+    document.getElementById('recFlourAmount').value = '';
+    alert(`ورود ${toFa(amount)} گونی آرد در تاریخ ${shamsiDisplay} ثبت شد و به موجودی انبار اضافه گردید.`);
+  } catch (err) {
+    alert('خطا در ثبت ورود آرد: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '➕ ثبت ورود و افزایش موجودی انبار';
+  }
+}
+
+// --- BREAD UNIT PRICE UPDATE (قیمت فی نان) ---
 
 async function handleUpdateBreadPrice(e) {
   e.preventDefault();
@@ -215,17 +386,13 @@ async function handleUpdateBreadPrice(e) {
   btn.textContent = 'در حال ذخیره...';
 
   try {
-    // بروزرسانی آنی حافظه محلی برای عدم تاخیر
-    if (currentBakery) {
-      currentBakery.breadPrice = newPrice;
-    }
+    if (currentBakery) currentBakery.breadPrice = newPrice;
 
-    // استفاده از set با قابلیت merge برای جلوگیری از خطای سطح دسترسی update
     await db.collection('bakeries').doc(userProfile.bakeryId).set({
       breadPrice: newPrice
     }, { merge: true });
 
-    alert(`قیمت فی هر عدد نان با موفقیت روی ${toFa(newPrice)} تومان تنظیم شد.`);
+    alert(`قیمت فی نان روی ${toFa(newPrice)} تومان تنظیم شد.`);
     calcSalePreview();
   } catch (err) {
     alert('خطا در ذخیره قیمت: ' + err.message);
@@ -306,20 +473,32 @@ function populateVillagesDatalist() {
   });
 }
 
-// --- STATS & DEBT BALANCES CALCULATION ---
+// --- STATS CALCULATION ---
 
 function updateStats() {
   // 1. Overall Inventory
   let rec = 0, baked = 0;
+  const recentReceipts = [];
+
   allEntries.forEach(e => {
-    if (e.type === 'receive') rec += Number(e.amount || 0);
+    if (e.type === 'receive') {
+      rec += Number(e.amount || 0);
+      recentReceipts.push(e);
+    }
     if (e.type === 'bake') baked += Number(e.amount || 0);
   });
 
   const initStock = currentBakery ? Number(currentBakery.initialFlour || 0) : 0;
   const remaining = (initStock + rec) - baked;
+
   document.getElementById('statRemainingFlour').textContent = toFa(Math.round(remaining * 10) / 10);
+  document.getElementById('statInitialFlour').textContent = toFa(Math.round(initStock * 10) / 10);
+  document.getElementById('statTotalReceived').textContent = toFa(Math.round(rec * 10) / 10);
+  document.getElementById('statTotalBaked').textContent = toFa(Math.round(baked * 10) / 10);
+
   document.getElementById('flourAlertBadge').style.display = remaining <= 10 ? 'inline-block' : 'none';
+
+  renderRecentFlourReceipts(recentReceipts);
 
   // 2. Selected Day Breakdown
   let dayFlourAmt = 0, dayBreadAmt = 0, dayBagsAmt = 0, dayRev = 0;
@@ -358,6 +537,31 @@ function updateStats() {
 
   renderVillageList(dayVillages);
   renderDebtBalances();
+}
+
+function renderRecentFlourReceipts(receipts) {
+  const container = document.getElementById('recentFlourReceiptsList');
+  if (!container) return;
+
+  if (receipts.length === 0) {
+    container.innerHTML = `<div style="text-align:center; padding: 6px; color:#94a3b8; font-size:0.78rem;">هنوز ورودی آردی ثبت نشده است.</div>`;
+    return;
+  }
+
+  const isOwner = userProfile && userProfile.role === 'owner';
+  let html = '';
+  // Show latest 4 deliveries
+  receipts.slice(0, 4).forEach(item => {
+    const shamsiDate = formatToShamsiShort(item.date || getTodayDateStr());
+    html += `
+      <div style="display: flex; justify-content: space-between; align-items: center; background: white; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 10px; margin-bottom: 4px; font-size: 0.8rem;">
+        <span>📅 <strong>${shamsiDate}</strong> - ورود: <span style="color:var(--info); font-weight:800;">${toFa(item.amount)} گونی</span></span>
+        ${isOwner ? `<button class="btn-sm" style="background:#fee2e2; color:#b91c1c; padding:2px 6px;" onclick="promptDelete('${item.id}', 'ورود ${toFa(item.amount)} گونی آرد')">حذف</button>` : ''}
+      </div>
+    `;
+  });
+
+  container.innerHTML = html;
 }
 
 function renderVillageList(entries) {
@@ -603,7 +807,7 @@ async function handleBakeFlour(e) {
     await db.collection('bakeries').doc(userProfile.bakeryId).collection('entries').add({
       type: 'bake',
       amount,
-      date: selectedDateStr,
+      date: getTodayDateStr(),
       createdAt: Date.now()
     });
     document.getElementById('bakeFlourInput').value = '';
@@ -613,31 +817,11 @@ async function handleBakeFlour(e) {
   }
 }
 
-async function handleReceiveFlour(e) {
-  e.preventDefault();
-  if (!userProfile || userProfile.role !== 'owner') return;
-  const amount = Number(document.getElementById('receiveFlourInput').value);
-  if (amount <= 0) return;
-
-  try {
-    await db.collection('bakeries').doc(userProfile.bakeryId).collection('entries').add({
-      type: 'receive',
-      amount,
-      date: selectedDateStr,
-      createdAt: Date.now()
-    });
-    document.getElementById('receiveFlourInput').value = '';
-    alert('ورود آرد جدید با موفقیت ثبت شد.');
-  } catch (err) {
-    alert('خطا: ' + err.message);
-  }
-}
-
 // --- DELETE & EDIT MODAL SYSTEM ---
 
 function promptDelete(id, village) {
   deleteTargetId = id;
-  document.getElementById('deleteModalMsg').textContent = `آیا از حذف اطلاعات روستای «${village}» اطمینان دارید؟`;
+  document.getElementById('deleteModalMsg').textContent = `آیا از حذف «${village}» اطمینان دارید؟`;
   document.getElementById('deleteModal').classList.add('show');
 }
 
