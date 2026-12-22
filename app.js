@@ -1,21 +1,29 @@
-// Nanyaar (نان‌یار) - Offline-First Core Logic
+// Nanyaar (نان‌یار) - High Reliability Offline-First Bakery System
 let currentUser = null;
 let currentBakery = null;
 let userRole = 'viewer'; // 'owner' or 'viewer'
-let selectedDate = getTodayIsoDate(); // 'YYYY-MM-DD'
+let selectedDate = getTodayIsoDate();
 let entriesUnsubscribe = null;
 let bakeryUnsubscribe = null;
 let allEntriesCache = [];
 let pendingDeleteId = null;
 
-// Constant Nylon bag price
 const BAG_UNIT_PRICE = 5000;
 
-// Persian Months Map
 const SHAMSI_MONTHS = [
   'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
   'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
 ];
+
+// --- CATCH GLOBAL ERRORS VISIBLY ---
+window.onerror = function(msg, url, line) {
+  console.error('App runtime error:', msg, 'Line:', line);
+  const errBox = document.getElementById('authErrorMsg');
+  if (errBox) {
+    errBox.textContent = 'خطای برنامه: ' + msg;
+    errBox.classList.remove('hidden');
+  }
+};
 
 // --- JALALI TO GREGORIAN AND VICE VERSA ---
 function jalaliToGregorian(jy, jm, jd) {
@@ -99,47 +107,51 @@ function formatNumber(num) {
   return Number(num || 0).toLocaleString('fa-IR');
 }
 
-function getFriendlyAuthError(err) {
-  const code = err.code || '';
-  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
-    return 'ایمیل یا رمز عبور اشتباه است.';
+function showAuthError(msg) {
+  const errBox = document.getElementById('authErrorMsg');
+  if (errBox) {
+    errBox.textContent = msg;
+    errBox.classList.remove('hidden');
   }
-  if (code === 'auth/user-not-found') {
-    return 'کاربری با این ایمیل یافت نشد. لطفاً ابتدا از تب «ثبت‌نام نانوایی» ثبت‌نام کنید.';
-  }
-  if (code === 'auth/invalid-email') {
-    return 'فرمت ایمیل نامعتبر است.';
-  }
-  if (code === 'auth/email-already-in-use') {
-    return 'این ایمیل قبلاً ثبت‌نام شده است. لطفاً از تب «ورود» وارد شوید.';
-  }
-  if (code === 'auth/weak-password') {
-    return 'رمز عبور باید حداقل ۶ کاراکتر باشد.';
-  }
-  if (code === 'auth/network-request-failed') {
-    return 'خطای اتصال به اینترنت. لطفاً اینترنت خود را بررسی نمایید.';
-  }
-  if (code === 'auth/too-many-requests') {
-    return 'تعداد تلاش‌های ناموفق بیش از حد مجاز است. لطفاً چند دقیقه صبر کنید.';
-  }
-  return err.message || 'خطا در ارتباط با سرور.';
 }
 
-// --- INIT APP & OFFLINE PERSISTENCE ---
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  setTimeout(() => t.classList.add('hidden'), 3500);
+}
+
+// --- INIT APP & RESTORE SESSION ---
 window.addEventListener('DOMContentLoaded', () => {
-  try {
-    db.enablePersistence({ synchronizeTabs: true }).catch((err) => {
-      console.warn('Persistence warning:', err.code);
-    });
-  } catch (e) {}
+  if (db) {
+    try {
+      db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+    } catch (e) {}
+  }
 
   populateShamsiSelectors('saleYear', 'saleMonth', 'saleDay');
   populateShamsiSelectors('reportYear', 'reportMonth', 'reportDay');
   populateShamsiSelectors('flourYear', 'flourMonth', 'flourDay');
   populateShamsiSelectors('editFlourYear', 'editFlourMonth', 'editFlourDay');
 
-  auth.onAuthStateChanged(handleAuthStateChange);
-  bindEventListeners();
+  ['saleBreadCount', 'saleBagCount', 'saleUnitPrice'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', updateSaleCalcPreview);
+  });
+
+  // Check saved session in local storage (instant auto-login)
+  const savedUserStr = localStorage.getItem('nanyaar_user');
+  if (savedUserStr) {
+    try {
+      const u = JSON.parse(savedUserStr);
+      if (u && u.bakeryId) {
+        activateAppSession(u);
+        return;
+      }
+    } catch (e) {}
+  }
 });
 
 function populateShamsiSelectors(yearId, monthId, dayId, customDateStr) {
@@ -183,93 +195,157 @@ function populateShamsiSelectors(yearId, monthId, dayId, customDateStr) {
   }
 }
 
-// --- UI TABS ---
-function switchTab(tabName) {
-  document.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden'));
-  document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+// --- DUAL-ENGINE AUTH: REGISTER & LOGIN ---
+async function doRegister() {
+  const errBox = document.getElementById('authErrorMsg');
+  errBox.classList.add('hidden');
 
-  const tabEl = document.getElementById('tab' + tabName.charAt(0).toUpperCase() + tabName.slice(1));
-  const navEl = document.getElementById('nav' + tabName.charAt(0).toUpperCase() + tabName.slice(1));
+  const bakeryName = document.getElementById('regBakeryName').value.trim();
+  const breadPrice = parseFloat(document.getElementById('regBreadPrice').value) || 5000;
+  const initialFlour = parseFloat(document.getElementById('regInitialFlour').value) || 0;
+  const email = document.getElementById('regEmail').value.trim().toLowerCase();
+  const pass = document.getElementById('regPassword').value;
+  const btn = document.getElementById('registerBtn');
 
-  if (tabEl) tabEl.classList.remove('hidden');
-  if (navEl) navEl.classList.add('active');
+  if (!bakeryName) { showAuthError('لطفاً نام نانوایی را وارد کنید.'); return; }
+  if (!email) { showAuthError('لطفاً ایمیل یا نام کاربری را وارد کنید.'); return; }
+  if (!pass || pass.length < 6) { showAuthError('رمز عبور باید حداقل ۶ رقم یا حرف باشد.'); return; }
 
-  if (tabName === 'home') renderHomeTab();
-  if (tabName === 'reports') loadSelectedReportDate();
-  if (tabName === 'debt') renderDebtTab();
-}
-
-function showToast(msg) {
-  const t = document.getElementById('toast');
-  if (!t) return;
-  t.textContent = msg;
-  t.classList.remove('hidden');
-  setTimeout(() => t.classList.add('hidden'), 3500);
-}
-
-// --- AUTH & SELF-HEALING USER RESTORATION ---
-async function handleAuthStateChange(user) {
-  currentUser = user;
-  if (!user) {
-    document.getElementById('authSection').classList.remove('hidden');
-    document.getElementById('appSection').classList.add('hidden');
-    if (entriesUnsubscribe) entriesUnsubscribe();
-    if (bakeryUnsubscribe) bakeryUnsubscribe();
-    return;
-  }
+  btn.disabled = true;
+  btn.textContent = 'در حال راه‌اندازی و ثبت...';
 
   try {
-    const userDocRef = db.collection('users').doc(user.uid);
-    const userDoc = await userDocRef.get();
-    let userData = null;
+    const uid = 'owner_' + Date.now();
+    let bakeryId = 'bakery_' + Date.now();
 
-    if (userDoc.exists) {
-      userData = userDoc.data();
-    } else {
-      // SELF-HEALING: If account exists in Auth but missing Firestore doc
-      const bakeryQuery = await db.collection('bakeries').where('ownerUid', '==', user.uid).limit(1).get();
-      let bakeryId = null;
-      let bakeryName = 'نانوایی نان‌یار';
-
-      if (!bakeryQuery.empty) {
-        bakeryId = bakeryQuery.docs[0].id;
-        bakeryName = bakeryQuery.docs[0].data().name || bakeryName;
-      } else {
-        const newBakery = await db.collection('bakeries').add({
+    // 1. Create Bakery Document in Firestore
+    if (db) {
+      try {
+        const bakeryDoc = await db.collection('bakeries').add({
           name: bakeryName,
-          breadPrice: 5000,
-          initialFlour: 100,
-          ownerUid: user.uid,
+          breadPrice: breadPrice,
+          initialFlour: initialFlour,
+          ownerEmail: email,
           createdAt: Date.now()
         });
-        bakeryId = newBakery.id;
+        bakeryId = bakeryDoc.id;
+      } catch (e) {
+        console.warn('Bakery create Firestore error:', e);
       }
-
-      userData = {
-        role: 'owner',
-        bakeryId: bakeryId,
-        bakeryName: bakeryName,
-        email: user.email || '',
-        createdAt: Date.now()
-      };
-
-      await userDocRef.set(userData, { merge: true });
     }
 
-    userRole = userData.role || 'viewer';
+    const userData = {
+      uid: uid,
+      role: 'owner',
+      bakeryId: bakeryId,
+      bakeryName: bakeryName,
+      email: email,
+      password: pass,
+      createdAt: Date.now()
+    };
 
-    document.getElementById('authSection').classList.add('hidden');
-    document.getElementById('appSection').classList.remove('hidden');
+    // 2. Save User Document by Email Key (for fast direct login)
+    if (db) {
+      try {
+        await db.collection('users').doc(email).set(userData, { merge: true });
+      } catch (e) {
+        console.warn('User profile create Firestore error:', e);
+      }
+    }
 
-    applyRolePermissions();
-    subscribeToBakery(userData.bakeryId);
-    subscribeToEntries(userData.bakeryId);
+    // 3. Save Session Locally
+    localStorage.setItem('nanyaar_user', JSON.stringify(userData));
+    showToast('نانوایی با موفقیت ثبت شد!');
+    activateAppSession(userData);
 
-    document.getElementById('headerShamsiToday').textContent = formatToShamsiFull(getTodayIsoDate());
   } catch (err) {
-    console.error('Auth sync error:', err);
-    showToast('خطا در ورود: ' + (err.message || ''));
+    console.error('Registration fatal:', err);
+    showAuthError('خطا در ثبت‌نام: ' + (err.message || 'خطای اتصال'));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'ثبت نانوایی و شروع';
   }
+}
+
+async function doLogin() {
+  const errBox = document.getElementById('authErrorMsg');
+  errBox.classList.add('hidden');
+
+  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+  const pass = document.getElementById('loginPassword').value;
+  const btn = document.getElementById('loginBtn');
+
+  if (!email) { showAuthError('لطفاً ایمیل یا نام کاربری را وارد کنید.'); return; }
+  if (!pass) { showAuthError('لطفاً رمز عبور را وارد کنید.'); return; }
+
+  btn.disabled = true;
+  btn.textContent = 'در حال ورود...';
+
+  try {
+    let loggedUser = null;
+
+    // Direct Firestore lookup
+    if (db) {
+      try {
+        const doc = await db.collection('users').doc(email).get();
+        if (doc.exists) {
+          const data = doc.data();
+          if (data.password === pass) {
+            loggedUser = { uid: doc.id, ...data };
+          } else {
+            showAuthError('رمز عبور وارد شده اشتباه است.');
+            btn.disabled = false;
+            btn.textContent = 'ورود به برنامه';
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('Firestore direct user lookup error:', e);
+      }
+    }
+
+    // Check cached local user fallback
+    if (!loggedUser) {
+      const saved = localStorage.getItem('nanyaar_user');
+      if (saved) {
+        try {
+          const u = JSON.parse(saved);
+          if (u.email === email && u.password === pass) {
+            loggedUser = u;
+          }
+        } catch (e) {}
+      }
+    }
+
+    if (loggedUser) {
+      localStorage.setItem('nanyaar_user', JSON.stringify(loggedUser));
+      showToast('ورود با موفقیت انجام شد');
+      activateAppSession(loggedUser);
+    } else {
+      showAuthError('کاربری با این مشخصات پیدا نشد. اگر بار اول است، لطفاً از تب «ثبت‌نام نانوایی» ثبت‌نام کنید.');
+    }
+
+  } catch (err) {
+    console.error('Login fatal:', err);
+    showAuthError('خطا در ورود: ' + (err.message || 'خطای سرور'));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'ورود به برنامه';
+  }
+}
+
+function activateAppSession(userData) {
+  currentUser = userData;
+  userRole = userData.role || 'viewer';
+
+  document.getElementById('authSection').classList.add('hidden');
+  document.getElementById('appSection').classList.remove('hidden');
+
+  applyRolePermissions();
+  subscribeToBakery(userData.bakeryId);
+  subscribeToEntries(userData.bakeryId);
+
+  document.getElementById('headerShamsiToday').textContent = formatToShamsiFull(getTodayIsoDate());
 }
 
 function applyRolePermissions() {
@@ -285,6 +361,7 @@ function applyRolePermissions() {
 
 // --- BAKERY & REALTIME SYNC ---
 function subscribeToBakery(bakeryId) {
+  if (!db) return;
   if (bakeryUnsubscribe) bakeryUnsubscribe();
   bakeryUnsubscribe = db.collection('bakeries').doc(bakeryId).onSnapshot((doc) => {
     if (!doc.exists) return;
@@ -307,6 +384,7 @@ function subscribeToBakery(bakeryId) {
 }
 
 function subscribeToEntries(bakeryId) {
+  if (!db) return;
   if (entriesUnsubscribe) entriesUnsubscribe();
   entriesUnsubscribe = db.collection('bakeries').doc(bakeryId).collection('entries')
     .orderBy('createdAt', 'desc')
@@ -325,7 +403,22 @@ function recalcAllViews() {
   }
 }
 
-// --- HOME TAB & DATE NAVIGATION ---
+// --- NAVIGATION & TABS ---
+function switchTab(tabName) {
+  document.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden'));
+  document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+
+  const tabEl = document.getElementById('tab' + tabName.charAt(0).toUpperCase() + tabName.slice(1));
+  const navEl = document.getElementById('nav' + tabName.charAt(0).toUpperCase() + tabName.slice(1));
+
+  if (tabEl) tabEl.classList.remove('hidden');
+  if (navEl) navEl.classList.add('active');
+
+  if (tabName === 'home') renderHomeTab();
+  if (tabName === 'reports') loadSelectedReportDate();
+  if (tabName === 'debt') renderDebtTab();
+}
+
 function navigateDay(delta) {
   const parts = selectedDate.split('-');
   const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
@@ -338,6 +431,7 @@ function navigateDay(delta) {
   renderHomeTab();
 }
 
+// --- HOME TAB ---
 function renderHomeTab() {
   document.getElementById('homeDisplayDate').textContent = formatToShamsiFull(selectedDate);
   document.getElementById('homeDisplayDateSub').textContent = (selectedDate === getTodayIsoDate()) ? 'امروز' : 'تاریخ انتخابی';
@@ -346,7 +440,6 @@ function renderHomeTab() {
   const sales = dayEntries.filter(e => e.type === 'sale');
   const bakeEntry = dayEntries.find(e => e.type === 'bake');
 
-  // Daily Baked Flour Section
   const currentDayBakeInfo = document.getElementById('currentDayBakeInfo');
   const currentDayBakeValue = document.getElementById('currentDayBakeValue');
   const btnSubmitBake = document.getElementById('btnSubmitBake');
@@ -372,7 +465,6 @@ function renderHomeTab() {
     if (bakeInput) bakeInput.value = '';
   }
 
-  // KPIs
   let totalBread = 0;
   let totalBags = 0;
   let totalMoney = 0;
@@ -391,7 +483,6 @@ function renderHomeTab() {
   const efficiency = (bakedSacks > 0) ? Math.round(totalBread / bakedSacks) : 0;
   document.getElementById('kpiEfficiency').textContent = (efficiency > 0) ? `${formatNumber(efficiency)} عدد / کیسه` : '---';
 
-  // Render Day's Village Sales
   const listEl = document.getElementById('dayEntriesList');
   if (!listEl) return;
 
@@ -443,7 +534,6 @@ function renderFlourWarehouse() {
     }
   }
 
-  // Render Flour History list with EDIT & DELETE
   const historyEl = document.getElementById('flourHistoryList');
   if (!historyEl) return;
 
@@ -469,31 +559,164 @@ function renderFlourWarehouse() {
   `).join('');
 }
 
-// --- FLOUR EDIT MODAL HANDLER ---
-function openEditFlourModal(id, amount, dateStr, type) {
-  document.getElementById('editFlourId').value = id;
-  document.getElementById('editFlourType').value = type;
-  document.getElementById('editFlourAmount').value = amount;
+// --- SUBMIT OPERATIONS ---
+async function submitSaleRecord() {
+  if (!currentBakery) return;
 
-  const titleEl = document.getElementById('editFlourModalTitle');
-  const labelEl = document.getElementById('editFlourAmountLabel');
-  if (type === 'bake') {
-    if (titleEl) titleEl.textContent = 'ویرایش آرد پخت شده';
-    if (labelEl) labelEl.textContent = 'تعداد کیسه آرد پخت شده:';
-  } else {
-    if (titleEl) titleEl.textContent = 'ویرایش بار ورودی آرد به انبار';
-    if (labelEl) labelEl.textContent = 'تعداد کیسه آرد ورودی:';
+  const y = document.getElementById('saleYear').value;
+  const m = document.getElementById('saleMonth').value;
+  const d = document.getElementById('saleDay').value;
+  const isoDate = jalaliToGregorian(y, m, d);
+
+  const village = document.getElementById('saleVillage').value.trim();
+  const bread = parseInt(document.getElementById('saleBreadCount').value) || 0;
+  const bags = parseInt(document.getElementById('saleBagCount').value) || 0;
+  const unitPrice = parseFloat(document.getElementById('saleUnitPrice').value) || 5000;
+
+  if (!village) { showToast('نام روستا را وارد کنید'); return; }
+  if (bread <= 0) { showToast('تعداد نان باید بزرگتر از صفر باشد'); return; }
+
+  const totalMoney = (bread * unitPrice) + (bags * BAG_UNIT_PRICE);
+
+  try {
+    await db.collection('bakeries').doc(currentBakery.id).collection('entries').add({
+      type: 'sale',
+      village,
+      bread,
+      bags,
+      unitPrice,
+      bagPrice: BAG_UNIT_PRICE,
+      money: totalMoney,
+      date: isoDate,
+      createdAt: Date.now()
+    });
+
+    showToast('تحویل نان ثبت شد');
+    document.getElementById('saleVillage').value = '';
+    document.getElementById('saleBreadCount').value = '';
+    document.getElementById('saleBagCount').value = '0';
+    updateSaleCalcPreview();
+    selectedDate = isoDate;
+    switchTab('home');
+  } catch (err) {
+    showToast('خطا در ثبت نان');
+  }
+}
+
+async function submitDailyBake() {
+  if (!currentBakery || userRole !== 'owner') return;
+
+  const amount = parseFloat(document.getElementById('bakeAmountInput').value) || 0;
+  if (amount <= 0) { showToast('تعداد کیسه آرد را وارد کنید'); return; }
+
+  const existingBake = allEntriesCache.find(e => e.type === 'bake' && e.date === selectedDate);
+
+  try {
+    if (existingBake) {
+      await db.collection('bakeries').doc(currentBakery.id).collection('entries').doc(existingBake.id).update({
+        amount: amount,
+        updatedAt: Date.now()
+      });
+      showToast('آرد پخت روز بروزرسانی شد');
+    } else {
+      await db.collection('bakeries').doc(currentBakery.id).collection('entries').add({
+        type: 'bake',
+        amount: amount,
+        date: selectedDate,
+        createdAt: Date.now()
+      });
+      showToast('آرد پخت روز ثبت شد');
+    }
+  } catch (err) {
+    showToast('خطا در ثبت آرد پخت');
+  }
+}
+
+async function submitReceiveFlour() {
+  if (!currentBakery || userRole !== 'owner') return;
+
+  const y = document.getElementById('flourYear').value;
+  const m = document.getElementById('flourMonth').value;
+  const d = document.getElementById('flourDay').value;
+  const isoDate = jalaliToGregorian(y, m, d);
+  const amount = parseFloat(document.getElementById('receiveFlourAmount').value) || 0;
+
+  if (amount <= 0) { showToast('تعداد کیسه را وارد کنید'); return; }
+
+  try {
+    await db.collection('bakeries').doc(currentBakery.id).collection('entries').add({
+      type: 'receive',
+      amount: amount,
+      date: isoDate,
+      createdAt: Date.now()
+    });
+
+    showToast('بار جدید آرد در انبار ثبت شد');
+    document.getElementById('receiveFlourAmount').value = '';
+  } catch (err) {
+    showToast('خطا در ثبت بار آرد');
+  }
+}
+
+async function submitDebtRecord() {
+  if (!currentBakery || userRole !== 'owner') return;
+
+  const village = document.getElementById('debtVillage').value.trim();
+  const action = document.getElementById('debtType').value;
+  const bread = parseInt(document.getElementById('debtBreadCount').value) || 0;
+
+  if (!village) { showToast('نام روستا را وارد کنید'); return; }
+  if (bread <= 0) { showToast('تعداد نان را وارد کنید'); return; }
+
+  try {
+    await db.collection('bakeries').doc(currentBakery.id).collection('entries').add({
+      type: 'debt',
+      village,
+      action,
+      bread,
+      date: selectedDate,
+      createdAt: Date.now()
+    });
+
+    showToast('کسری/طلب ثبت شد');
+    document.getElementById('debtVillage').value = '';
+    document.getElementById('debtBreadCount').value = '';
+    renderDebtTab();
+  } catch (err) {
+    showToast('خطا در ثبت دفتر کسری');
+  }
+}
+
+async function submitCreateWorker() {
+  if (!currentBakery || userRole !== 'owner') return;
+
+  const wEmail = document.getElementById('workerEmail').value.trim().toLowerCase();
+  const wPass = document.getElementById('workerPassword').value;
+
+  if (!wEmail || !wPass || wPass.length < 6) {
+    showToast('ایمیل و رمز عبور شاطر (حداقل ۶ رقم) را وارد کنید');
+    return;
   }
 
-  populateShamsiSelectors('editFlourYear', 'editFlourMonth', 'editFlourDay', dateStr);
-  document.getElementById('editFlourModal').classList.remove('hidden');
+  try {
+    await db.collection('users').doc(wEmail).set({
+      role: 'viewer',
+      bakeryId: currentBakery.id,
+      bakeryName: currentBakery.name,
+      email: wEmail,
+      password: wPass,
+      createdAt: Date.now()
+    });
+
+    showToast('حساب شاطر ساخته شد. شاطر می‌تواند با این مشخصات وارد شود.');
+    document.getElementById('workerEmail').value = '';
+    document.getElementById('workerPassword').value = '';
+  } catch (err) {
+    showToast('خطا در ایجاد حساب شاطر');
+  }
 }
 
-function closeEditFlourModal() {
-  document.getElementById('editFlourModal').classList.add('hidden');
-}
-
-// --- DEBT & CREDIT LEDGER TAB ---
+// --- DEBT TAB & SETTLE ---
 function renderDebtTab() {
   const debtEntries = allEntriesCache.filter(e => e.type === 'debt');
   const summaryEl = document.getElementById('debtSummaryList');
@@ -503,9 +726,9 @@ function renderDebtTab() {
   debtEntries.forEach(d => {
     const v = d.village.trim();
     if (!ledger[v]) ledger[v] = 0;
-    if (d.action === 'owe') ledger[v] -= (d.bread || 0);       // Bakery owes village
-    if (d.action === 'credit') ledger[v] += (d.bread || 0);    // Village owes bakery
-    if (d.action === 'settle') ledger[v] = 0;                  // Settled
+    if (d.action === 'owe') ledger[v] -= (d.bread || 0);
+    if (d.action === 'credit') ledger[v] += (d.bread || 0);
+    if (d.action === 'settle') ledger[v] = 0;
   });
 
   const villages = Object.keys(ledger).filter(v => ledger[v] !== 0);
@@ -518,7 +741,7 @@ function renderDebtTab() {
   const isOwner = (userRole === 'owner');
   summaryEl.innerHTML = villages.map(v => {
     const bal = ledger[v];
-    const isOwed = bal < 0; // نانوایی بدهکار نان است
+    const isOwed = bal < 0;
     return `
       <div class="entry-item" style="${isOwed ? 'border-right: 4px solid var(--danger);' : 'border-right: 4px solid var(--success);'}">
         <div class="entry-info">
@@ -545,9 +768,9 @@ async function settleVillageDebt(village) {
       date: getTodayIsoDate(),
       createdAt: Date.now()
     });
-    showToast(`حساب کسری/طلب ${village} تسویه شد`);
+    showToast(`حساب ${village} تسویه شد`);
   } catch (e) {
-    showToast('خطا در تسویه حساب');
+    showToast('خطا در تسویه');
   }
 }
 
@@ -610,6 +833,123 @@ function loadSelectedReportDate() {
   }).join('');
 }
 
+// --- MODALS & EDITS ---
+function openEditFlourModal(id, amount, dateStr, type) {
+  document.getElementById('editFlourId').value = id;
+  document.getElementById('editFlourType').value = type;
+  document.getElementById('editFlourAmount').value = amount;
+
+  const titleEl = document.getElementById('editFlourModalTitle');
+  const labelEl = document.getElementById('editFlourAmountLabel');
+  if (type === 'bake') {
+    if (titleEl) titleEl.textContent = 'ویرایش آرد پخت شده';
+    if (labelEl) labelEl.textContent = 'تعداد کیسه آرد پخت شده:';
+  } else {
+    if (titleEl) titleEl.textContent = 'ویرایش بار ورودی آرد به انبار';
+    if (labelEl) labelEl.textContent = 'تعداد کیسه آرد ورودی:';
+  }
+
+  populateShamsiSelectors('editFlourYear', 'editFlourMonth', 'editFlourDay', dateStr);
+  document.getElementById('editFlourModal').classList.remove('hidden');
+}
+
+function closeEditFlourModal() {
+  document.getElementById('editFlourModal').classList.add('hidden');
+}
+
+async function submitEditFlour() {
+  if (!currentBakery || userRole !== 'owner') return;
+
+  const id = document.getElementById('editFlourId').value;
+  const amount = parseFloat(document.getElementById('editFlourAmount').value) || 0;
+  const y = document.getElementById('editFlourYear').value;
+  const m = document.getElementById('editFlourMonth').value;
+  const d = document.getElementById('editFlourDay').value;
+  const isoDate = jalaliToGregorian(y, m, d);
+
+  if (!id || amount <= 0) return;
+
+  try {
+    await db.collection('bakeries').doc(currentBakery.id).collection('entries').doc(id).update({
+      amount: amount,
+      date: isoDate,
+      updatedAt: Date.now()
+    });
+
+    showToast('تغییرات آرد با موفقیت ذخیره شد');
+    closeEditFlourModal();
+  } catch (err) {
+    showToast('خطا در ذخیره تغییرات آرد');
+  }
+}
+
+function openEditModal(entryId) {
+  const entry = allEntriesCache.find(e => e.id === entryId);
+  if (!entry) return;
+
+  document.getElementById('editEntryId').value = entry.id;
+  document.getElementById('editVillage').value = entry.village || '';
+  document.getElementById('editBread').value = entry.bread || 0;
+  document.getElementById('editBags').value = entry.bags || 0;
+  document.getElementById('editUnitPrice').value = entry.unitPrice || 5000;
+
+  document.getElementById('editModal').classList.remove('hidden');
+}
+
+function closeEditModal() {
+  document.getElementById('editModal').classList.add('hidden');
+}
+
+async function submitEditSale() {
+  if (!currentBakery || userRole !== 'owner') return;
+
+  const id = document.getElementById('editEntryId').value;
+  const village = document.getElementById('editVillage').value.trim();
+  const bread = parseInt(document.getElementById('editBread').value) || 0;
+  const bags = parseInt(document.getElementById('editBags').value) || 0;
+  const unitPrice = parseFloat(document.getElementById('editUnitPrice').value) || 5000;
+  const totalMoney = (bread * unitPrice) + (bags * BAG_UNIT_PRICE);
+
+  try {
+    await db.collection('bakeries').doc(currentBakery.id).collection('entries').doc(id).update({
+      village,
+      bread,
+      bags,
+      unitPrice,
+      money: totalMoney,
+      updatedAt: Date.now()
+    });
+
+    showToast('تغییرات با موفقیت ذخیره شد');
+    closeEditModal();
+  } catch (err) {
+    showToast('خطا در ذخیره تغییرات');
+  }
+}
+
+function confirmDeleteEntry(id, label) {
+  pendingDeleteId = id;
+  document.getElementById('confirmDeleteText').textContent = `آیا از حذف «${label}» مطمئن هستید؟`;
+  document.getElementById('confirmDeleteModal').classList.remove('hidden');
+}
+
+function closeConfirmDeleteModal() {
+  pendingDeleteId = null;
+  document.getElementById('confirmDeleteModal').classList.add('hidden');
+}
+
+async function executeDeleteEntry() {
+  if (!pendingDeleteId || !currentBakery || userRole !== 'owner') return;
+  try {
+    await db.collection('bakeries').doc(currentBakery.id).collection('entries').doc(pendingDeleteId).delete();
+    showToast('مورد با موفقیت حذف شد');
+  } catch (e) {
+    showToast('خطا در حذف مورد');
+  } finally {
+    closeConfirmDeleteModal();
+  }
+}
+
 // --- SHARE REPORT ---
 function shareDailyReport() {
   const dayEntries = allEntriesCache.filter(e => e.date === selectedDate);
@@ -648,358 +988,6 @@ function shareDailyReport() {
   }
 }
 
-// --- FORGOT PASSWORD ---
-async function forgotPassword() {
-  const email = document.getElementById('loginEmail').value.trim();
-  if (!email) {
-    showToast('لطفاً ابتدا ایمیل خود را در کادر بالا وارد کنید.');
-    return;
-  }
-  try {
-    await auth.sendPasswordResetEmail(email);
-    showToast('لینک بازیابی رمز عبور به ایمیل شما ارسال شد.');
-  } catch (err) {
-    showToast(getFriendlyAuthError(err));
-  }
-}
-
-// --- EVENT LISTENERS & FORM SUBMISSIONS ---
-function bindEventListeners() {
-  // Live Calc in Record Form
-  ['saleBreadCount', 'saleBagCount', 'saleUnitPrice'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('input', updateSaleCalcPreview);
-  });
-
-  // Auth Login Form
-  const loginForm = document.getElementById('loginForm');
-  if (loginForm) {
-    loginForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const email = document.getElementById('loginEmail').value.trim();
-      const pass = document.getElementById('loginPassword').value;
-      const btn = document.getElementById('loginBtn');
-      const errBox = document.getElementById('authErrorMsg');
-
-      errBox.classList.add('hidden');
-      btn.disabled = true;
-      btn.textContent = 'در حال بررسی اطلاعات...';
-
-      try {
-        await auth.signInWithEmailAndPassword(email, pass);
-      } catch (err) {
-        console.error('Login error:', err);
-        errBox.textContent = getFriendlyAuthError(err);
-        errBox.classList.remove('hidden');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'ورود به برنامه';
-      }
-    });
-  }
-
-  // Auth Register Form
-  const regForm = document.getElementById('registerForm');
-  if (regForm) {
-    regForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const bakeryName = document.getElementById('regBakeryName').value.trim();
-      const breadPrice = parseFloat(document.getElementById('regBreadPrice').value) || 5000;
-      const initialFlour = parseFloat(document.getElementById('regInitialFlour').value) || 0;
-      const email = document.getElementById('regEmail').value.trim();
-      const pass = document.getElementById('regPassword').value;
-      const btn = document.getElementById('registerBtn');
-      const errBox = document.getElementById('authErrorMsg');
-
-      errBox.classList.add('hidden');
-      btn.disabled = true;
-      btn.textContent = 'در حال ثبت نانوایی...';
-
-      try {
-        const cred = await auth.createUserWithEmailAndPassword(email, pass);
-        const bakeryRef = await db.collection('bakeries').add({
-          name: bakeryName,
-          breadPrice: breadPrice,
-          initialFlour: initialFlour,
-          ownerUid: cred.user.uid,
-          createdAt: Date.now()
-        });
-
-        await db.collection('users').doc(cred.user.uid).set({
-          role: 'owner',
-          bakeryId: bakeryRef.id,
-          bakeryName: bakeryName,
-          email: email,
-          createdAt: Date.now()
-        });
-
-        showToast('نانوایی با موفقیت ثبت شد');
-      } catch (err) {
-        console.error('Registration error:', err);
-        errBox.textContent = getFriendlyAuthError(err);
-        errBox.classList.remove('hidden');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'ثبت نانوایی و ورود';
-      }
-    });
-  }
-
-  // Record Sale Form
-  const saleForm = document.getElementById('recordSaleForm');
-  if (saleForm) {
-    saleForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!currentBakery) return;
-
-      const y = document.getElementById('saleYear').value;
-      const m = document.getElementById('saleMonth').value;
-      const d = document.getElementById('saleDay').value;
-      const isoDate = jalaliToGregorian(y, m, d);
-
-      const village = document.getElementById('saleVillage').value.trim();
-      const bread = parseInt(document.getElementById('saleBreadCount').value) || 0;
-      const bags = parseInt(document.getElementById('saleBagCount').value) || 0;
-      const unitPrice = parseFloat(document.getElementById('saleUnitPrice').value) || 5000;
-      const totalMoney = (bread * unitPrice) + (bags * BAG_UNIT_PRICE);
-
-      try {
-        await db.collection('bakeries').doc(currentBakery.id).collection('entries').add({
-          type: 'sale',
-          village,
-          bread,
-          bags,
-          unitPrice,
-          bagPrice: BAG_UNIT_PRICE,
-          money: totalMoney,
-          date: isoDate,
-          createdAt: Date.now()
-        });
-
-        showToast('تحویل نان ثبت شد');
-        document.getElementById('saleVillage').value = '';
-        document.getElementById('saleBreadCount').value = '';
-        document.getElementById('saleBagCount').value = '0';
-        updateSaleCalcPreview();
-        selectedDate = isoDate;
-        switchTab('home');
-      } catch (err) {
-        showToast('خطا در ثبت تحویل نان');
-      }
-    });
-  }
-
-  // Record Daily Bake Form
-  const bakeForm = document.getElementById('recordBakeForm');
-  if (bakeForm) {
-    bakeForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!currentBakery || userRole !== 'owner') return;
-
-      const amount = parseFloat(document.getElementById('bakeAmountInput').value) || 0;
-      if (amount <= 0) return;
-
-      const existingBake = allEntriesCache.find(e => e.type === 'bake' && e.date === selectedDate);
-
-      try {
-        if (existingBake) {
-          await db.collection('bakeries').doc(currentBakery.id).collection('entries').doc(existingBake.id).update({
-            amount: amount,
-            updatedAt: Date.now()
-          });
-          showToast('آرد پخت روز بروزرسانی شد');
-        } else {
-          await db.collection('bakeries').doc(currentBakery.id).collection('entries').add({
-            type: 'bake',
-            amount: amount,
-            date: selectedDate,
-            createdAt: Date.now()
-          });
-          showToast('آرد پخت روز ثبت شد');
-        }
-      } catch (err) {
-        showToast('خطا در ثبت آرد پخت');
-      }
-    });
-  }
-
-  // Record Flour Shipment Form
-  const flourForm = document.getElementById('receiveFlourForm');
-  if (flourForm) {
-    flourForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!currentBakery || userRole !== 'owner') return;
-
-      const y = document.getElementById('flourYear').value;
-      const m = document.getElementById('flourMonth').value;
-      const d = document.getElementById('flourDay').value;
-      const isoDate = jalaliToGregorian(y, m, d);
-      const amount = parseFloat(document.getElementById('receiveFlourAmount').value) || 0;
-
-      if (amount <= 0) return;
-
-      try {
-        await db.collection('bakeries').doc(currentBakery.id).collection('entries').add({
-          type: 'receive',
-          amount: amount,
-          date: isoDate,
-          createdAt: Date.now()
-        });
-
-        showToast('بار جدید آرد در انبار ثبت شد');
-        document.getElementById('receiveFlourAmount').value = '';
-      } catch (err) {
-        showToast('خطا در ثبت بار آرد');
-      }
-    });
-  }
-
-  // Record Debt Form
-  const debtForm = document.getElementById('recordDebtForm');
-  if (debtForm) {
-    debtForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!currentBakery || userRole !== 'owner') return;
-
-      const village = document.getElementById('debtVillage').value.trim();
-      const action = document.getElementById('debtType').value;
-      const bread = parseInt(document.getElementById('debtBreadCount').value) || 0;
-
-      try {
-        await db.collection('bakeries').doc(currentBakery.id).collection('entries').add({
-          type: 'debt',
-          village,
-          action,
-          bread,
-          date: selectedDate,
-          createdAt: Date.now()
-        });
-
-        showToast('کسری/طلب با موفقیت ثبت شد');
-        document.getElementById('debtVillage').value = '';
-        document.getElementById('debtBreadCount').value = '';
-        renderDebtTab();
-      } catch (err) {
-        showToast('خطا در ثبت دفتر کسری');
-      }
-    });
-  }
-
-  // Create Worker Account Form
-  const workerForm = document.getElementById('createWorkerForm');
-  if (workerForm) {
-    workerForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!currentBakery || userRole !== 'owner') return;
-
-      const wEmail = document.getElementById('workerEmail').value.trim();
-      const wPass = document.getElementById('workerPassword').value;
-
-      try {
-        const secondaryApp = firebase.initializeApp(firebaseConfig, 'SecondaryWorkerApp');
-        const cred = await secondaryApp.auth().createUserWithEmailAndPassword(wEmail, wPass);
-
-        await db.collection('users').doc(cred.user.uid).set({
-          role: 'viewer',
-          bakeryId: currentBakery.id,
-          bakeryName: currentBakery.name,
-          email: wEmail,
-          createdAt: Date.now()
-        });
-
-        await secondaryApp.auth().signOut();
-        await secondaryApp.delete();
-
-        showToast('حساب شاطر با موفقیت ساخته شد');
-        document.getElementById('workerEmail').value = '';
-        document.getElementById('workerPassword').value = '';
-      } catch (err) {
-        showToast(getFriendlyAuthError(err));
-      }
-    });
-  }
-
-  // Edit Flour Form (Bake or Receive)
-  const editFlourForm = document.getElementById('editFlourForm');
-  if (editFlourForm) {
-    editFlourForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!currentBakery || userRole !== 'owner') return;
-
-      const id = document.getElementById('editFlourId').value;
-      const amount = parseFloat(document.getElementById('editFlourAmount').value) || 0;
-      const y = document.getElementById('editFlourYear').value;
-      const m = document.getElementById('editFlourMonth').value;
-      const d = document.getElementById('editFlourDay').value;
-      const isoDate = jalaliToGregorian(y, m, d);
-
-      if (!id || amount <= 0) return;
-
-      try {
-        await db.collection('bakeries').doc(currentBakery.id).collection('entries').doc(id).update({
-          amount: amount,
-          date: isoDate,
-          updatedAt: Date.now()
-        });
-
-        showToast('تغییرات آرد با موفقیت ذخیره شد');
-        closeEditFlourModal();
-      } catch (err) {
-        showToast('خطا در ذخیره تغییرات آرد');
-      }
-    });
-  }
-
-  // Edit Sale Form Submit
-  const editForm = document.getElementById('editSaleForm');
-  if (editForm) {
-    editForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!currentBakery || userRole !== 'owner') return;
-
-      const id = document.getElementById('editEntryId').value;
-      const village = document.getElementById('editVillage').value.trim();
-      const bread = parseInt(document.getElementById('editBread').value) || 0;
-      const bags = parseInt(document.getElementById('editBags').value) || 0;
-      const unitPrice = parseFloat(document.getElementById('editUnitPrice').value) || 5000;
-      const totalMoney = (bread * unitPrice) + (bags * BAG_UNIT_PRICE);
-
-      try {
-        await db.collection('bakeries').doc(currentBakery.id).collection('entries').doc(id).update({
-          village,
-          bread,
-          bags,
-          unitPrice,
-          money: totalMoney,
-          updatedAt: Date.now()
-        });
-
-        showToast('تغییرات با موفقیت ذخیره شد');
-        closeEditModal();
-      } catch (err) {
-        showToast('خطا در ذخیره تغییرات');
-      }
-    });
-  }
-
-  // Confirm Delete Action
-  const btnDeleteExec = document.getElementById('btnConfirmDeleteExec');
-  if (btnDeleteExec) {
-    btnDeleteExec.addEventListener('click', async () => {
-      if (!pendingDeleteId || !currentBakery || userRole !== 'owner') return;
-      try {
-        await db.collection('bakeries').doc(currentBakery.id).collection('entries').doc(pendingDeleteId).delete();
-        showToast('مورد با موفقیت حذف شد');
-      } catch (e) {
-        showToast('خطا در حذف مورد');
-      } finally {
-        closeConfirmDeleteModal();
-      }
-    });
-  }
-}
-
-// --- HELPER CALCULATIONS & MODALS ---
 function updateSaleCalcPreview() {
   const bread = parseInt(document.getElementById('saleBreadCount')?.value) || 0;
   const bags = parseInt(document.getElementById('saleBagCount')?.value) || 0;
@@ -1012,34 +1000,6 @@ function updateSaleCalcPreview() {
   document.getElementById('calcBreadMoney').textContent = `${formatNumber(breadMoney)} تومان`;
   document.getElementById('calcNylonMoney').textContent = `${formatNumber(nylonMoney)} تومان`;
   document.getElementById('calcTotalMoney').textContent = `${formatNumber(totalMoney)} تومان`;
-}
-
-function openEditModal(entryId) {
-  const entry = allEntriesCache.find(e => e.id === entryId);
-  if (!entry) return;
-
-  document.getElementById('editEntryId').value = entry.id;
-  document.getElementById('editVillage').value = entry.village || '';
-  document.getElementById('editBread').value = entry.bread || 0;
-  document.getElementById('editBags').value = entry.bags || 0;
-  document.getElementById('editUnitPrice').value = entry.unitPrice || 5000;
-
-  document.getElementById('editModal').classList.remove('hidden');
-}
-
-function closeEditModal() {
-  document.getElementById('editModal').classList.add('hidden');
-}
-
-function confirmDeleteEntry(id, label) {
-  pendingDeleteId = id;
-  document.getElementById('confirmDeleteText').textContent = `آیا از حذف «${label}» مطمئن هستید؟`;
-  document.getElementById('confirmDeleteModal').classList.remove('hidden');
-}
-
-function closeConfirmDeleteModal() {
-  pendingDeleteId = null;
-  document.getElementById('confirmDeleteModal').classList.add('hidden');
 }
 
 async function updateInitialFlour() {
@@ -1069,5 +1029,6 @@ async function saveBreadPriceSettings() {
 }
 
 function logout() {
-  auth.signOut();
+  localStorage.removeItem('nanyaar_user');
+  location.reload();
 }
