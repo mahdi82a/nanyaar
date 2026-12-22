@@ -198,14 +198,14 @@ function listenToEntries(bakeryId) {
     });
 }
 
-// --- BREAD UNIT PRICE UPDATE ---
+// --- BREAD UNIT PRICE UPDATE (حل مشکل با متد استاندارد Set & Merge) ---
 
 async function handleUpdateBreadPrice(e) {
   e.preventDefault();
   if (!userProfile || userProfile.role !== 'owner') return;
 
   const newPrice = Number(document.getElementById('bakeryBreadPriceInput').value);
-  if (newPrice <= 0) {
+  if (!newPrice || newPrice <= 0) {
     alert('لطفاً قیمت معتبری وارد کنید.');
     return;
   }
@@ -215,10 +215,17 @@ async function handleUpdateBreadPrice(e) {
   btn.textContent = 'در حال ذخیره...';
 
   try {
-    await db.collection('bakeries').doc(userProfile.bakeryId).update({
+    // بروزرسانی آنی حافظه محلی برای عدم تاخیر
+    if (currentBakery) {
+      currentBakery.breadPrice = newPrice;
+    }
+
+    // استفاده از set با قابلیت merge برای جلوگیری از خطای سطح دسترسی update
+    await db.collection('bakeries').doc(userProfile.bakeryId).set({
       breadPrice: newPrice
-    });
-    alert(`قیمت فی نان روی ${toFa(newPrice)} تومان تنظیم شد.`);
+    }, { merge: true });
+
+    alert(`قیمت فی هر عدد نان با موفقیت روی ${toFa(newPrice)} تومان تنظیم شد.`);
     calcSalePreview();
   } catch (err) {
     alert('خطا در ذخیره قیمت: ' + err.message);
@@ -407,13 +414,10 @@ function renderDebtBalances() {
       if (!villageBalances[v]) villageBalances[v] = 0;
 
       if (e.action === 'owe') {
-        // نانوایی بدهکار شد (روستا نان طلبکاره)
         villageBalances[v] += count;
       } else if (e.action === 'credit') {
-        // نانوایی طلبکار شد (روستا نان بدهکاره)
         villageBalances[v] -= count;
       } else if (e.action === 'settle') {
-        // تسویه بدهی قبلی
         villageBalances[v] -= count;
       }
     }
@@ -434,13 +438,11 @@ function renderDebtBalances() {
     let actionBtnHtml = '';
 
     if (bal > 0) {
-      // نانوایی بدهکار است
       badgeHtml = `<span class="item-badge badge-owe">🔴 ${toFa(bal)} نان بدهکاریم</span>`;
       if (isOwner) {
         actionBtnHtml = `<button class="btn-sm" style="background:#15803d; color:white; margin-right:6px;" onclick="quickSettleDebt('${village}', ${bal})">تسویه (تحویل ${toFa(bal)} نان)</button>`;
       }
     } else if (bal < 0) {
-      // نانوایی طلبکار است
       const absBal = Math.abs(bal);
       badgeHtml = `<span class="item-badge badge-credit">🟡 ${toFa(absBal)} نان طلبکاریم</span>`;
       if (isOwner) {
